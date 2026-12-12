@@ -7,9 +7,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../../../../core/auth/AuthContext";
 
 export function InicioScreen() {
   const router = useRouter();
+  const { isAdmin, username, logout } = useAuth();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -42,7 +44,7 @@ export function InicioScreen() {
         <TouchableOpacity
           style={styles.tarjeta}
           activeOpacity={0.85}
-          onPress={() => router.push("/estaciones/index")}
+          onPress={() => router.push("/estaciones")}
         >
           <Text style={styles.tarjetaTitulo}>🚏 Lista de Paradas</Text>
           <Text style={styles.tarjetaDesc}>
@@ -51,6 +53,29 @@ export function InicioScreen() {
           </Text>
           <Text style={styles.accionVerde}>Ver listado →</Text>
         </TouchableOpacity>
+
+        {isAdmin && (
+      <TouchableOpacity
+       style={[styles.tarjeta, { borderWidth: 1.5, borderColor: "#0f766e" }]}
+       activeOpacity={0.85}
+       onPress={() => router.push("/estaciones/admin")}
+    >
+        <Text style={styles.tarjetaTitulo}>⚙️ Panel de Administración</Text>
+        <Text style={styles.tarjetaDesc}>
+        Insertar nuevas paradas, eliminar estaciones y agregar unidades de Ecovía.
+        </Text>
+        <Text style={styles.accionVerde}>Gestionar paradas y unidades →</Text>
+      </TouchableOpacity>
+)}
+
+<TouchableOpacity
+  onPress={logout}
+  style={{ marginTop: 16, alignItems: "center", padding: 10 }}
+>
+  <Text style={{ color: "#b91c1c", fontWeight: "700" }}>
+    Cerrar sesión ({username})
+  </Text>
+</TouchableOpacity>
 
         {/* Bloque informativo del servicio */}
         <View style={styles.infoBox}>

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import MapView, { Callout, Marker } from "react-native-maps";
-import { supabase } from "../../../../core/supabase/supabaseClient";
 import type { Estacion } from "../../domain/entities/Estacion";
-import { SupabaseEstacionRepository } from "../../infrastructure/repositories/SupabaseEstacionRepository";
+import { ApiEstacionRepository } from '../../infrastructure/repositories/ApiEstacionRepository';
 
 interface Unidad {
   id: string;
@@ -41,16 +40,13 @@ export function MapaEstacionesScreen() {
   useEffect(() => {
     async function cargarDatos() {
       try {
-        const repo = new SupabaseEstacionRepository();
+        const repo = new ApiEstacionRepository();
         const listaEstaciones = await repo.obtenerTodas();
         setEstaciones(listaEstaciones);
 
-        const { data: listaUnidades } = await supabase
-          .from("unidades")
-          .select("*")
-          .eq("activa", true);
-
-        setUnidades(listaUnidades ?? []);
+        const respUnidades = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/unidades/`);
+        const listaUnidades = respUnidades.ok ? await respUnidades.json() : [];
+        setUnidades(listaUnidades);
       } catch (error) {
         console.error(error);
       } finally {
