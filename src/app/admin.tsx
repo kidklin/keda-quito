@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { clearSession } from '../core/auth/authStorage';
+import { useAuth } from '../core/auth/AuthContext';
 
 export default function AdminScreen() {
   const router = useRouter();
+  const { logout } = useAuth();
 
   const handleLogout = async () => {
-    await clearSession();
+    await logout();
     router.replace('/login');
   };
-
+  
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Panel de Administrador</Text>

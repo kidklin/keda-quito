@@ -54,28 +54,49 @@ export function InicioScreen() {
           <Text style={styles.accionVerde}>Ver listado →</Text>
         </TouchableOpacity>
 
-        {isAdmin && (
-      <TouchableOpacity
-       style={[styles.tarjeta, { borderWidth: 1.5, borderColor: "#0f766e" }]}
-       activeOpacity={0.85}
-       onPress={() => router.push("/estaciones/admin")}
-    >
-        <Text style={styles.tarjetaTitulo}>⚙️ Panel de Administración</Text>
-        <Text style={styles.tarjetaDesc}>
-        Insertar nuevas paradas, eliminar estaciones y agregar unidades de Ecovía.
-        </Text>
-        <Text style={styles.accionVerde}>Gestionar paradas y unidades →</Text>
-      </TouchableOpacity>
-)}
+        {/* Tarjeta 3: Escáner QR y Sensores (Cámara + Acelerómetro) */}
+        <TouchableOpacity
+          style={styles.tarjeta}
+          activeOpacity={0.85}
+          onPress={() => router.push("/explore")}
+        >
+          <Text style={styles.tarjetaTitulo}>📷 Escáner QR y Sensores</Text>
+          <Text style={styles.tarjetaDesc}>
+            Escanea el código QR de la parada con la cámara o monitorea el
+            movimiento de la unidad con el acelerómetro.
+          </Text>
+          <Text style={styles.accionVerde}>Abrir escáner y sensores →</Text>
+        </TouchableOpacity>
 
-<TouchableOpacity
-  onPress={logout}
-  style={{ marginTop: 16, alignItems: "center", padding: 10 }}
->
-  <Text style={{ color: "#b91c1c", fontWeight: "700" }}>
-    Cerrar sesión ({username})
-  </Text>
-</TouchableOpacity>
+        {/* Tarjeta 4: Panel de Administración (solo admins) */}
+        {isAdmin && (
+          <TouchableOpacity
+            style={[
+              styles.tarjeta,
+              { borderWidth: 1.5, borderColor: "#0f766e" },
+            ]}
+            activeOpacity={0.85}
+            onPress={() => router.push("/estaciones/admin")}
+          >
+            <Text style={styles.tarjetaTitulo}>⚙️ Panel de Administración</Text>
+            <Text style={styles.tarjetaDesc}>
+              Insertar nuevas paradas, eliminar estaciones y agregar unidades de
+              Ecovía.
+            </Text>
+            <Text style={styles.accionVerde}>
+              Gestionar paradas y unidades →
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          onPress={logout}
+          style={{ marginTop: 8, alignItems: "center", padding: 10 }}
+        >
+          <Text style={{ color: "#b91c1c", fontWeight: "700" }}>
+            Cerrar sesión ({username})
+          </Text>
+        </TouchableOpacity>
 
         {/* Bloque informativo del servicio */}
         <View style={styles.infoBox}>
@@ -86,7 +107,9 @@ export function InicioScreen() {
           </View>
           <View style={styles.filaInfo}>
             <Text style={styles.infoLabel}>Tarifa reducida:</Text>
-            <Text style={styles.infoValor}>$0.17 USD (estudiantes / 3ra edad)</Text>
+            <Text style={styles.infoValor}>
+              $0.17 USD (estudiantes / 3ra edad)
+            </Text>
           </View>
           <View style={styles.filaInfo}>
             <Text style={styles.infoLabel}>Horario habitual:</Text>

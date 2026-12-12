@@ -1,180 +1,165 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Accelerometer } from 'expo-sensors';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { perifericosService } from '../core/hardware/perifericosService';
 
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+export default function ExploreScreen() {
+  // Permisos de cámara
+  const [permisoCamara, solicitarPermisoCamara] = useCameraPermissions();
+  const [escaneando, setEscaneando] = useState(false);
+  const [ultimoCodigo, setUltimoCodigo] = useState<string | null>(null);
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
+  // Sensor Acelerómetro
+  const [aceleracion, setAceleracion] = useState({ x: 0, y: 0, z: 0 });
+  const [sensorActivo, setSensorActivo] = useState(true);
+
+  useEffect(() => {
+    if (!sensorActivo) return;
+    Accelerometer.setUpdateInterval(500);
+    const suscripcion = Accelerometer.addListener((datos) => {
+      setAceleracion(datos);
+    });
+    return () => suscripcion.remove();
+  }, [sensorActivo]);
+
+  const abrirEscaner = async () => {
+    if (!permisoCamara?.granted) {
+      const respuesta = await solicitarPermisoCamara();
+      if (!respuesta.granted) {
+        Alert.alert(
+          'Permiso requerido',
+          'Debes permitir el acceso a la cámara para escanear códigos QR de Ecovía.'
+        );
+        return;
+      }
+    }
+    setUltimoCodigo(null);
+    setEscaneando(true);
   };
-  const theme = useTheme();
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+  const handleCodigoEscaneado = async ({ data }: { data: string }) => {
+    setEscaneando(false);
+    setUltimoCodigo(data);
+    await perifericosService.vibrarExito();
+    Alert.alert('QR Validado', `Código de estación/unidad leído:\n${data}`);
+  };
+
+  const magnitud = Math.sqrt(
+    aceleracion.x ** 2 + aceleracion.y ** 2 + aceleracion.z ** 2
+  );
+  const estadoMovimiento =
+    magnitud > 1.35 ? 'En movimiento / Caminando' : 'En reposo / Esperando unidad';
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.header}>Herramientas del Pasajero</Text>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+      {/* SECCIÓN 1: ESCÁNER QR CON CÁMARA */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Escáner QR de Parada / Unidad</Text>
+        <Text style={styles.cardDesc}>
+          Valida el código QR ubicado en los andenes de la Ecovía.
+        </Text>
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+        {escaneando ? (
+          <View style={styles.cameraWrapper}>
+            <CameraView
+              style={styles.camera}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128'] }}
+              onBarcodeScanned={handleCodigoEscaneado}
+            />
+            <TouchableOpacity
+              style={styles.btnSecondary}
+              onPress={() => setEscaneando(false)}
+            >
+              <Text style={styles.btnText}>Cerrar Cámara</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.btnPrimary} onPress={abrirEscaner}>
+            <Text style={styles.btnText}>Escanear Código QR</Text>
+          </TouchableOpacity>
+        )}
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
+        {ultimoCodigo && (
+          <View style={styles.resultBox}>
+            <Text style={styles.resultLabel}>Último QR validado:</Text>
+            <Text style={styles.resultValue}>{ultimoCodigo}</Text>
+          </View>
+        )}
+      </View>
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      {/* SECCIÓN 2: SENSOR ACELERÓMETRO */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Sensor de Movimiento (Acelerómetro)</Text>
+        <Text style={styles.statusBadge}>{estadoMovimiento}</Text>
+        <Text style={styles.coords}>
+          X: {aceleracion.x.toFixed(2)} | Y: {aceleracion.y.toFixed(2)} | Z:{' '}
+          {aceleracion.z.toFixed(2)}
+        </Text>
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
+        <TouchableOpacity
+          style={styles.btnOutline}
+          onPress={() => setSensorActivo(!sensorActivo)}
+        >
+          <Text style={styles.btnOutlineText}>
+            {sensorActivo ? 'Pausar Sensor' : 'Reanudar Sensor'}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
+  container: { padding: 20, backgroundColor: '#F8FAFC', flexGrow: 1 },
+  header: { fontSize: 22, fontWeight: 'bold', color: '#0F172A', marginBottom: 16 },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    elevation: 2,
   },
-  contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
+  cardTitle: { fontSize: 17, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 6 },
+  cardDesc: { fontSize: 13, color: '#64748B', marginBottom: 14 },
+  cameraWrapper: { height: 260, borderRadius: 10, overflow: 'hidden', marginBottom: 10 },
+  camera: { flex: 1 },
+  btnPrimary: {
+    backgroundColor: '#1D4ED8',
+    padding: 12,
+    borderRadius: 8,
     alignItems: 'center',
   },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
+  btnSecondary: {
+    backgroundColor: '#DC2626',
+    padding: 10,
     alignItems: 'center',
   },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
+  btnText: { color: '#fff', fontWeight: 'bold' },
+  resultBox: {
+    marginTop: 12,
+    padding: 10,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
   },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  resultLabel: { fontSize: 12, color: '#1E40AF', fontWeight: '600' },
+  resultValue: { fontSize: 14, color: '#0F172A', marginTop: 2 },
+  statusBadge: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#047857',
+    marginVertical: 6,
   },
+  coords: { fontSize: 13, color: '#475569', marginBottom: 12 },
+  btnOutline: {
+    borderWidth: 1,
+    borderColor: '#1D4ED8',
+    padding: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  btnOutlineText: { color: '#1D4ED8', fontWeight: '600' },
 });

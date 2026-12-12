@@ -1,5 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { authStorage } from './authStorage';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.100.22:8000/api';
 
 interface AuthContextType {
   token: string | null;
@@ -16,66 +18,77 @@ const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [cargandoAuth, setCargandoAuth] = useState(true);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [cargandoAuth, setCargandoAuth] = useState<boolean>(true);
 
   useEffect(() => {
-    (async () => {
-      const savedToken = await AsyncStorage.getItem("auth_token");
-      const savedUser = await AsyncStorage.getItem("auth_username");
-      const savedAdmin = await AsyncStorage.getItem("auth_is_admin");
-      if (savedToken) {
-        setToken(savedToken);
-        setUsername(savedUser);
-        setIsAdmin(savedAdmin === "true");
+    async function cargarSesion() {
+      try {
+        const sesion = await authStorage.obtenerSesion();
+        if (sesion.token) {
+          setToken(sesion.token);
+          setUsername(sesion.username);
+          setIsAdmin(sesion.isAdmin);
+        }
+      } catch (e) {
+        console.error('Error cargando sesión segura:', e);
+      } finally {
+        setCargandoAuth(false);
       }
-      setCargandoAuth(false);
-    })();
+    }
+    cargarSesion();
   }, []);
 
-  const guardarSesion = async (data: any) => {
-    await AsyncStorage.setItem("auth_token", data.token);
-    await AsyncStorage.setItem("auth_username", data.username);
-    await AsyncStorage.setItem("auth_is_admin", String(data.is_admin));
-    setToken(data.token);
-    setUsername(data.username);
-    setIsAdmin(Boolean(data.is_admin));
-  };
-
-  const login = async (user: string, password: string) => {
+  const login = async (user: string, password: string): Promise<string | null> => {
     try {
-      const resp = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/login/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch(`${API_URL}/usuarios/login/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: user, password }),
       });
-      const data = await resp.json();
-      if (!resp.ok) return data.error || "Error al iniciar sesión";
-      await guardarSesion(data);
-      return null;
-    } catch {
-      return "No se pudo conectar con el servidor";
+
+      const data = await response.json();
+      if (!response.ok) {
+        return data.error || 'Usuario o contraseña incorrectos.';
+      }
+
+      const adminFlag = Boolean(data.is_admin);
+      await authStorage.guardarSesion(data.token, data.username || user, adminFlag);
+      setToken(data.token);
+      setUsername(data.username || user);
+      setIsAdmin(adminFlag);
+      return null; // Sin errores
+    } catch (error) {
+      return 'No se pudo conectar con el servidor.';
     }
   };
 
-  const registrar = async (user: string, password: string) => {
+  const registrar = async (user: string, password: string): Promise<string | null> => {
     try {
-      const resp = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/registro/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch(`${API_URL}/usuarios/registro/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: user, password }),
       });
-      const data = await resp.json();
-      if (!resp.ok) return data.error || "Error al registrarse";
-      await guardarSesion(data);
-      return null;
-    } catch {
-      return "No se pudo conectar con el servidor";
+
+      const data = await response.json();
+      if (!response.ok) {
+        return data.error || 'No se pudo registrar el usuario.';
+      }
+
+      const adminFlag = Boolean(data.is_admin);
+      await authStorage.guardarSesion(data.token, data.username || user, adminFlag);
+      setToken(data.token);
+      setUsername(data.username || user);
+      setIsAdmin(adminFlag);
+      return null; // Sin errores
+    } catch (error) {
+      return 'No se pudo conectar con el servidor.';
     }
   };
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(["auth_token", "auth_username", "auth_is_admin"]);
+    await authStorage.limpiarSesion();
     setToken(null);
     setUsername(null);
     setIsAdmin(false);

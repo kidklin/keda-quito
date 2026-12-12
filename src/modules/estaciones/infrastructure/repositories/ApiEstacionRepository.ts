@@ -1,23 +1,46 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authStorage } from '../../../../core/auth/authStorage';
 import { Estacion } from '../../domain/entities/Estacion';
 import { EstacionRepository } from '../../domain/ports/EstacionRepository';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.100.22:8000/api';
 
+function normalizarEstacion(item: any): Estacion {
+  return {
+    ...item,
+    orden: Number(item.orden),
+    latitud: Number(item.latitud),
+    longitud: Number(item.longitud),
+    disponible: Boolean(item.disponible),
+  };
+}
+
 export class ApiEstacionRepository implements EstacionRepository {
-  obtenerPorId(id: string): Promise<Estacion | null> {
-    throw new Error('Method not implemented.');
+  async obtenerPorId(id: string): Promise<Estacion | null> {
+    const { token } = await authStorage.obtenerSesion();
+    if (!token) return null;
+
+    const response = await fetch(`${API_URL}/estaciones/${id}/`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) return null;
+    const data = await response.json();
+    return normalizarEstacion(data);
   }
 
   async obtenerTodas(): Promise<Estacion[]> {
-    const token = await AsyncStorage.getItem('auth_token');
+    const { token } = await authStorage.obtenerSesion();
     if (!token) return [];
 
     const response = await fetch(`${API_URL}/estaciones/`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Token ${token}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -26,7 +49,7 @@ export class ApiEstacionRepository implements EstacionRepository {
     }
 
     const data = await response.json();
-    return data ?? [];
+    return Array.isArray(data) ? data.map(normalizarEstacion) : [];
   }
 
   async crear(nueva: {
@@ -36,12 +59,12 @@ export class ApiEstacionRepository implements EstacionRepository {
     longitud: number;
     disponible: boolean;
   }) {
-    const token = await AsyncStorage.getItem('auth_token');
+    const { token } = await authStorage.obtenerSesion();
     const response = await fetch(`${API_URL}/estaciones/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Token ${token}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify(nueva),
     });
@@ -49,15 +72,16 @@ export class ApiEstacionRepository implements EstacionRepository {
     if (!response.ok) {
       throw new Error('No se pudo crear la parada');
     }
-    return await response.json();
+    const data = await response.json();
+    return normalizarEstacion(data);
   }
 
   async eliminar(id: string) {
-    const token = await AsyncStorage.getItem('auth_token');
+    const { token } = await authStorage.obtenerSesion();
     const response = await fetch(`${API_URL}/estaciones/${id}/`, {
       method: 'DELETE',
       headers: {
-        'Authorization': `Token ${token}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 

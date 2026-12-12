@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import MapView, { Callout, Marker } from "react-native-maps";
+import { authStorage } from "../../../../core/auth/authStorage";
+import { perifericosService } from "../../../../core/hardware/perifericosService";
 import type { Estacion } from "../../domain/entities/Estacion";
-import { ApiEstacionRepository } from '../../infrastructure/repositories/ApiEstacionRepository';
+import { ApiEstacionRepository } from "../../infrastructure/repositories/ApiEstacionRepository";
 
 interface Unidad {
   id: string;
@@ -36,6 +44,8 @@ export function MapaEstacionesScreen() {
   const [estaciones, setEstaciones] = useState<Estacion[]>([]);
   const [unidades, setUnidades] = useState<Unidad[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [estacionSeleccionada, setEstacionSeleccionada] =
+    useState<Estacion | null>(null);
 
   useEffect(() => {
     async function cargarDatos() {
@@ -44,7 +54,15 @@ export function MapaEstacionesScreen() {
         const listaEstaciones = await repo.obtenerTodas();
         setEstaciones(listaEstaciones);
 
-        const respUnidades = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/unidades/`);
+        const token = await authStorage.obtenerSesion();
+        const respUnidades = await fetch(
+          `${process.env.EXPO_PUBLIC_API_URL}/unidades/`,
+          {
+            headers: token
+              ? { Authorization: `Bearer ${token}` }
+              : undefined,
+          }
+        );
         const listaUnidades = respUnidades.ok ? await respUnidades.json() : [];
         setUnidades(listaUnidades);
       } catch (error) {
@@ -89,6 +107,7 @@ export function MapaEstacionesScreen() {
           latitudeDelta: 0.05,
           longitudeDelta: 0.05,
         }}
+        onPress={() => setEstacionSeleccionada(null)}
       >
         {estaciones.map((estacion) => {
           const cerca = tieneEcoviaCerca(estacion);
@@ -101,6 +120,10 @@ export function MapaEstacionesScreen() {
                 longitude: estacion.longitud,
               }}
               pinColor={estacion.disponible ? "green" : "red"}
+              onPress={() => {
+                perifericosService.vibrarImpacto();
+                setEstacionSeleccionada(estacion);
+              }}
             >
               <Callout>
                 <View style={styles.globo}>
@@ -108,7 +131,8 @@ export function MapaEstacionesScreen() {
                     Parada #{estacion.orden}: {estacion.nombre}
                   </Text>
                   <Text>
-                    Estado: {estacion.disponible ? "Disponible" : "No disponible"}
+                    Estado:{" "}
+                    {estacion.disponible ? "Disponible" : "No disponible"}
                   </Text>
                   {cerca && (
                     <Text style={styles.alertaCerca}>Ecovía cerca</Text>
@@ -119,6 +143,54 @@ export function MapaEstacionesScreen() {
           );
         })}
       </MapView>
+
+      {estacionSeleccionada && (
+        <View style={styles.tarjetaInferior}>
+          <View style={styles.tarjetaHeader}>
+            <Text style={styles.tarjetaTitulo}>
+              Parada #{estacionSeleccionada.orden}: {estacionSeleccionada.nombre}
+            </Text>
+            <TouchableOpacity onPress={() => setEstacionSeleccionada(null)}>
+              <Text style={styles.cerrarTexto}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.tarjetaSubtitulo}>
+            Estado:{" "}
+            {estacionSeleccionada.disponible ? "Disponible" : "No disponible"}
+            {tieneEcoviaCerca(estacionSeleccionada)
+              ? " • 🚌 Unidad a menos de 500m"
+              : ""}
+          </Text>
+
+          <View style={styles.filaBotones}>
+            <TouchableOpacity
+              style={[styles.boton, styles.botonNotificar]}
+              onPress={() =>
+                perifericosService.enviarNotificacionArribo(
+                  estacionSeleccionada.nombre
+                )
+              }
+            >
+              <Text style={styles.textoBoton}>🔔 Avisar Llegada</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.boton, styles.botonCompartir]}
+              onPress={() =>
+                perifericosService.compartirEstacion(
+                  estacionSeleccionada.nombre,
+                  estacionSeleccionada.orden,
+                  estacionSeleccionada.latitud,
+                  estacionSeleccionada.longitud
+                )
+              }
+            >
+              <Text style={styles.textoBoton}>📤 Compartir</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -133,5 +205,62 @@ const styles = StyleSheet.create({
     marginTop: 4,
     color: "#0f766e",
     fontWeight: "bold",
+  },
+  tarjetaInferior: {
+    position: "absolute",
+    bottom: 24,
+    left: 16,
+    right: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  tarjetaHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  tarjetaTitulo: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#1E3A8A",
+    flex: 1,
+  },
+  cerrarTexto: {
+    fontSize: 18,
+    color: "#64748B",
+    paddingLeft: 8,
+  },
+  tarjetaSubtitulo: {
+    fontSize: 13,
+    color: "#475569",
+    marginBottom: 12,
+  },
+  filaBotones: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  boton: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  botonNotificar: {
+    backgroundColor: "#059669",
+  },
+  botonCompartir: {
+    backgroundColor: "#2563EB",
+  },
+  textoBoton: {
+    color: "#FFFFFF",
+    fontWeight: "bold",
+    fontSize: 14,
   },
 });
