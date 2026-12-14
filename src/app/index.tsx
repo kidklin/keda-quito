@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
+import { Colors } from '../constants/Colors';
 import { useAuth } from '../core/auth/AuthContext';
 import { InicioScreen } from '../modules/estaciones/presentation/screens/InicioScreen';
 
@@ -8,8 +9,15 @@ export default function Index() {
 
   if (cargandoAuth) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F7F9F9' }}>
-        <ActivityIndicator size="large" color="#0F6B5B" />
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: Colors.primary,
+        }}
+      >
+        <ActivityIndicator size="large" color={Colors.accent} />
       </View>
     );
   }
