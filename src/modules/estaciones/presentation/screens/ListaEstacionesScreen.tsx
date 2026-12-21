@@ -2,37 +2,29 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Modal,
+  Pressable,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { Colors } from "../../../../constants/Colors";
-import { useAuth } from "../../../../core/auth/AuthContext";
 import type { Estacion } from "../../domain/entities/Estacion";
 import { ApiEstacionRepository } from "../../infrastructure/repositories/ApiEstacionRepository";
 
 export function ListaEstacionesScreen() {
-  const { isAdmin } = useAuth();
   const [estaciones, setEstaciones] = useState<Estacion[]>([]);
   const [cargando, setCargando] = useState(true);
-
-  // Estados para el formulario de nueva parada (solo admin)
-  const [modalVisible, setModalVisible] = useState(false);
-  const [nombre, setNombre] = useState("");
-  const [orden, setOrden] = useState("");
-  const [latitud, setLatitud] = useState("");
-  const [longitud, setLongitud] = useState("");
+  const [paradaSeleccionada, setParadaSeleccionada] = useState<Estacion | null>(
+    null
+  );
 
   const cargar = async () => {
     try {
       const repo = new ApiEstacionRepository();
       const datos = await repo.obtenerTodas();
-      setEstaciones(datos);
+      setEstaciones([...datos].sort((a, b) => a.orden - b.orden));
     } catch (error) {
       console.error(error);
     } finally {
@@ -44,58 +36,6 @@ export function ListaEstacionesScreen() {
     cargar();
   }, []);
 
-  const handleCrear = async () => {
-    if (!nombre || !orden || !latitud || !longitud) {
-      Alert.alert(
-        "Campos incompletos",
-        "Llena nombre, orden, latitud y longitud."
-      );
-      return;
-    }
-
-    try {
-      const repo = new ApiEstacionRepository();
-      await repo.crear({
-        nombre,
-        orden: Number(orden),
-        latitud: parseFloat(latitud),
-        longitud: parseFloat(longitud),
-        disponible: true,
-      });
-      setModalVisible(false);
-      setNombre("");
-      setOrden("");
-      setLatitud("");
-      setLongitud("");
-      cargar(); // Recarga la lista
-    } catch (e) {
-      Alert.alert("Error", "No se pudo guardar la parada.");
-    }
-  };
-
-  const handleEliminar = (id: string, nombreEstacion: string) => {
-    Alert.alert(
-      "Eliminar parada",
-      `¿Seguro que deseas eliminar "${nombreEstacion}"?`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const repo = new ApiEstacionRepository();
-              await repo.eliminar(id);
-              cargar(); // Recarga la lista
-            } catch (e) {
-              Alert.alert("Error", "No se pudo eliminar la parada.");
-            }
-          },
-        },
-      ]
-    );
-  };
-
   if (cargando) {
     return (
       <View style={styles.centrado}>
@@ -106,29 +46,21 @@ export function ListaEstacionesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
-      {/* Botón superior visible SOLO para el Administrador */}
-      {isAdmin && (
-        <TouchableOpacity
-          style={styles.botonAgregar}
-          activeOpacity={0.85}
-          onPress={() => setModalVisible(true)}
-        >
-          <Ionicons
-            name="add-circle-outline"
-            size={20}
-            color="#FFFFFF"
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.botonAgregarTexto}>Agregar nueva parada</Text>
-        </TouchableOpacity>
-      )}
-
       <FlatList
         data={estaciones}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.lista}
         renderItem={({ item }) => (
-          <View style={styles.fila}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.fila,
+              pressed && { opacity: 0.7 },
+            ]}
+            onPress={() => {
+              console.log("Tocaste:", item.nombre);
+              setParadaSeleccionada(item);
+            }}
+          >
             <View style={styles.numeroCirculo}>
               <Text style={styles.numeroTexto}>{item.orden}</Text>
             </View>
@@ -139,96 +71,91 @@ export function ListaEstacionesScreen() {
               </Text>
             </View>
 
-            <View style={{ alignItems: "flex-end", gap: 6 }}>
-              <View
+            <View
+              style={[
+                styles.badge,
+                item.disponible ? styles.badgeVerde : styles.badgeRojo,
+              ]}
+            >
+              <Text
                 style={[
-                  styles.badge,
-                  item.disponible ? styles.badgeVerde : styles.badgeRojo,
+                  styles.badgeTexto,
+                  item.disponible ? styles.textoVerde : styles.textoRojo,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.badgeTexto,
-                    item.disponible ? styles.textoVerde : styles.textoRojo,
-                  ]}
-                >
-                  {item.disponible ? "● Disponible" : "● Cerrada"}
-                </Text>
-              </View>
-
-              {/* Botón eliminar visible SOLO para el Administrador */}
-              {isAdmin && (
-                <TouchableOpacity
-                  style={styles.btnEliminar}
-                  onPress={() => handleEliminar(String(item.id), item.nombre)}
-                >
-                  <Ionicons name="trash-outline" size={14} color="#B91C1C" />
-                  <Text style={styles.eliminarTexto}>Eliminar</Text>
-                </TouchableOpacity>
-              )}
+                {item.disponible ? "● Disponible" : "● Cerrada"}
+              </Text>
             </View>
-          </View>
+          </Pressable>
         )}
       />
 
-      {/* Modal para crear nueva parada */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalFondo}>
-          <View style={styles.modalCaja}>
-            <Text style={styles.modalTitulo}>Nueva Parada Ecovía</Text>
+      {/* Modal tipo Bottom Sheet al tocar una parada */}
+      <Modal
+        visible={paradaSeleccionada !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setParadaSeleccionada(null)}
+      >
+        <Pressable
+          style={styles.sheetOverlay}
+          onPress={() => setParadaSeleccionada(null)}
+        >
+          <Pressable style={styles.sheetContainer} onPress={() => {}}>
+            <View style={styles.sheetHandle} />
 
-            <TextInput
-              style={styles.input}
-              placeholder="Nombre (ej. Guamaní)"
-              placeholderTextColor={Colors.textMuted}
-              value={nombre}
-              onChangeText={setNombre}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Número de orden (ej. 1)"
-              placeholderTextColor={Colors.textMuted}
-              value={orden}
-              onChangeText={setOrden}
-              keyboardType="numeric"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Latitud (ej. -0.3321)"
-              placeholderTextColor={Colors.textMuted}
-              value={latitud}
-              onChangeText={setLatitud}
-              keyboardType="numbers-and-punctuation"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Longitud (ej. -78.5482)"
-              placeholderTextColor={Colors.textMuted}
-              value={longitud}
-              onChangeText={setLongitud}
-              keyboardType="numbers-and-punctuation"
-            />
+            <Text style={styles.sheetEtiqueta}>Parada de transporte</Text>
 
-            <View style={styles.modalBotones}>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: Colors.background }]}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={{ fontWeight: "700", color: Colors.primary }}>
-                  Cancelar
+            <View style={styles.sheetHeaderRow}>
+              {/* Pin rojo con círculo ECO */}
+              <View style={styles.pinIconoWrapper}>
+                <Ionicons name="location" size={50} color="#E60012" />
+                <View style={styles.ecoBadgePin}>
+                  <Text style={styles.ecoBadgePinTexto}>ECO</Text>
+                </View>
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetTitulo}>
+                  {paradaSeleccionada?.nombre}
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: Colors.accent }]}
-                onPress={handleCrear}
-              >
-                <Text style={{ fontWeight: "800", color: "#FFFFFF" }}>
-                  Guardar
-                </Text>
-              </TouchableOpacity>
+                <View style={styles.ecoviaPill}>
+                  <Text style={styles.ecoviaPillTexto}>ECOVIA</Text>
+                </View>
+              </View>
             </View>
-          </View>
-        </View>
+
+            {/* Fila 1: Tipo de parada */}
+            <View style={styles.sheetInfoRow}>
+              <Ionicons name="shapes-outline" size={20} color="#B8C0CC" />
+              <Text style={styles.sheetInfoTexto}>
+                PARADA TRANSPORTE PUBLICO
+              </Text>
+            </View>
+
+            {/* Fila 2: Horarios */}
+            <View style={styles.sheetInfoRow}>
+              <Ionicons name="time-outline" size={20} color="#B8C0CC" />
+              <Text style={styles.sheetInfoTexto}>
+                LUNES A VIERNES: 5:00 - 22:00 SABADO: 6:00 - 21:00 DOMINGO:
+                6:00 - 20:00 *SUJETO A CAMBIOS POR FERIADOS Y EVENTOS
+              </Text>
+            </View>
+
+            {/* Fila 3: Descripción */}
+            <View style={styles.sheetInfoRow}>
+              <Ionicons
+                name="information-circle-outline"
+                size={20}
+                color="#B8C0CC"
+              />
+              <Text style={styles.sheetInfoTexto}>
+                Paradas designadas para el transporte de pasajeros donde los
+                vehículos se detienen para el ascenso y descenso de personas
+              </Text>
+            </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -242,22 +169,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   lista: { padding: 16, gap: 10 },
-  botonAgregar: {
-    flexDirection: "row",
-    backgroundColor: Colors.accent,
-    marginHorizontal: 16,
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  botonAgregarTexto: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
   fila: {
     flexDirection: "row",
     alignItems: "center",
@@ -293,45 +204,92 @@ const styles = StyleSheet.create({
   badgeTexto: { fontSize: 12, fontWeight: "700" },
   textoVerde: { color: "#15803D" },
   textoRojo: { color: "#B91C1C" },
-  btnEliminar: {
+
+  // Estilos del Bottom Sheet oscuro
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    justifyContent: "flex-end",
+  },
+  sheetContainer: {
+    backgroundColor: "#1B2130",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  sheetHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#6B7280",
+    alignSelf: "center",
+    marginBottom: 18,
+  },
+  sheetEtiqueta: {
+    fontSize: 14,
+    color: "#B8C0CC",
+    marginBottom: 12,
+  },
+  sheetHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  eliminarTexto: { color: "#B91C1C", fontSize: 11, fontWeight: "700" },
-  modalFondo: {
-    flex: 1,
-    backgroundColor: "rgba(39, 38, 61, 0.65)",
-    justifyContent: "center",
-    padding: 20,
-  },
-  modalCaja: {
-    backgroundColor: Colors.card,
-    borderRadius: 20,
-    padding: 20,
+    marginBottom: 20,
     gap: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
-  modalTitulo: {
-    fontSize: 18,
+  pinIconoWrapper: {
+    width: 50,
+    height: 50,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  ecoBadgePin: {
+    position: "absolute",
+    top: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  ecoBadgePinTexto: {
+    color: "#E60012",
+    fontSize: 7,
+    fontWeight: "900",
+  },
+  sheetTitulo: {
+    fontSize: 22,
     fontWeight: "800",
-    color: Colors.primary,
-    marginBottom: 4,
+    color: "#FFFFFF",
+    marginBottom: 6,
   },
-  input: {
+  ecoviaPill: {
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(230, 0, 18, 0.18)",
+    borderColor: "#7F1D1D",
     borderWidth: 1,
-    borderColor: Colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
     borderRadius: 12,
-    padding: 12,
-    fontSize: 14,
-    backgroundColor: Colors.background,
-    color: Colors.textDark,
   },
-  modalBotones: { flexDirection: "row", gap: 10, marginTop: 8 },
-  modalBtn: { flex: 1, padding: 13, borderRadius: 24, alignItems: "center" },
+  ecoviaPillTexto: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+  },
+  sheetInfoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 14,
+    marginBottom: 16,
+  },
+  sheetInfoTexto: {
+    flex: 1,
+    color: "#D1D5DB",
+    fontSize: 14,
+    lineHeight: 21,
+  },
 });

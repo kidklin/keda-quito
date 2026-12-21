@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Switch,
@@ -32,25 +33,49 @@ interface Unidad {
   activa: boolean;
 }
 
+// Convierte comas a puntos y elimina espacios antes de parsear
+function parseCoordenada(valor: string): number {
+  const limpio = valor.trim().replace(",", ".");
+  return parseFloat(limpio);
+}
+
 export function AdminPanelScreen() {
   const { token, isAdmin } = useAuth();
   const [tab, setTab] = useState<"paradas" | "unidades">("paradas");
   const [estaciones, setEstaciones] = useState<Estacion[]>([]);
   const [unidades, setUnidades] = useState<Unidad[]>([]);
   const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
-  // Campos nueva parada
+  // Campos para NUEVA parada (formulario fijo arriba)
   const [nombre, setNombre] = useState("");
   const [orden, setOrden] = useState("");
   const [latParada, setLatParada] = useState("");
   const [lngParada, setLngParada] = useState("");
   const [disponible, setDisponible] = useState(true);
 
-  // Campos nueva unidad
+  // Campos para EDITAR parada (Modal)
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [editNombre, setEditNombre] = useState("");
+  const [editOrden, setEditOrden] = useState("");
+  const [editLat, setEditLat] = useState("");
+  const [editLng, setEditLng] = useState("");
+  const [editDisponible, setEditDisponible] = useState(true);
+
+  // Campos para NUEVA unidad (formulario fijo arriba)
   const [numeroUnidad, setNumeroUnidad] = useState("");
   const [latUnidad, setLatUnidad] = useState("");
   const [lngUnidad, setLngUnidad] = useState("");
   const [activa, setActiva] = useState(true);
+
+  // Campos para EDITAR unidad (Modal)
+  const [modalUnidadVisible, setModalUnidadVisible] = useState(false);
+  const [editUnidadId, setEditUnidadId] = useState<number | null>(null);
+  const [editNumeroUnidad, setEditNumeroUnidad] = useState("");
+  const [editLatUnidad, setEditLatUnidad] = useState("");
+  const [editLngUnidad, setEditLngUnidad] = useState("");
+  const [editActiva, setEditActiva] = useState(true);
 
   const API_URL = process.env.EXPO_PUBLIC_API_URL;
   const headers = {
@@ -65,8 +90,13 @@ export function AdminPanelScreen() {
         fetch(`${API_URL}/estaciones/`, { headers }),
         fetch(`${API_URL}/unidades/`, { headers }),
       ]);
-      if (resEst.ok) setEstaciones(await resEst.json());
-      if (resUni.ok) setUnidades(await resUni.json());
+      if (resEst.ok) {
+        const listaEst: Estacion[] = await resEst.json();
+        setEstaciones(listaEst.sort((a, b) => a.orden - b.orden));
+      }
+      if (resUni.ok) {
+        setUnidades(await resUni.json());
+      }
     } catch {
       Alert.alert("Error", "No se pudieron cargar los datos");
     } finally {
@@ -82,28 +112,67 @@ export function AdminPanelScreen() {
     cargarDatos();
   }, [isAdmin]);
 
-  const agregarParada = async () => {
-    if (!nombre.trim() || !orden || !latParada || !lngParada) {
+  // --- PARADAS ---
+  const abrirModalEdicion = (est: Estacion) => {
+    setEditandoId(est.id);
+    setEditNombre(est.nombre);
+    setEditOrden(String(est.orden));
+    setEditLat(String(est.latitud));
+    setEditLng(String(est.longitud));
+    setEditDisponible(est.disponible);
+    setModalVisible(true);
+  };
+
+  const cerrarModalEdicion = () => {
+    setModalVisible(false);
+    setEditandoId(null);
+  };
+
+  const crearParada = async () => {
+    if (guardando) return;
+
+    if (!nombre.trim() || !orden.trim() || !latParada.trim() || !lngParada.trim()) {
       Alert.alert("Campos incompletos", "Completa nombre, orden, latitud y longitud.");
       return;
     }
+
+    const ordenNum = parseInt(orden.trim(), 10);
+    const latNum = parseCoordenada(latParada);
+    const lngNum = parseCoordenada(lngParada);
+
+    if (isNaN(ordenNum) || ordenNum <= 0) {
+      Alert.alert("Orden inválido", "El número de orden debe ser mayor a 0.");
+      return;
+    }
+
+    if (isNaN(latNum) || isNaN(lngNum) || latNum === 0 || lngNum === 0) {
+      Alert.alert(
+        "Coordenadas inválidas",
+        "Verifica que la latitud y longitud tengan decimales válidos (ej. -0.2974 y -78.5542)."
+      );
+      return;
+    }
+
+    setGuardando(true);
     try {
       const resp = await fetch(`${API_URL}/estaciones/`, {
         method: "POST",
         headers,
         body: JSON.stringify({
           nombre: nombre.trim(),
-          orden: parseInt(orden, 10),
-          latitud: parseFloat(latParada),
-          longitud: parseFloat(lngParada),
+          orden: ordenNum,
+          latitud: latNum,
+          longitud: lngNum,
           disponible,
         }),
       });
+
       if (!resp.ok) {
-        const err = await resp.json();
-        Alert.alert("Error al crear parada", JSON.stringify(err));
+        const errText = await resp.text();
+        Alert.alert("Error al crear parada", errText);
         return;
       }
+
       setNombre("");
       setOrden("");
       setLatParada("");
@@ -113,6 +182,63 @@ export function AdminPanelScreen() {
       cargarDatos();
     } catch {
       Alert.alert("Error de red", "No se pudo conectar con el servidor");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const actualizarParada = async () => {
+    if (guardando || !editandoId) return;
+
+    if (!editNombre.trim() || !editOrden.trim() || !editLat.trim() || !editLng.trim()) {
+      Alert.alert("Campos incompletos", "Completa nombre, orden, latitud y longitud.");
+      return;
+    }
+
+    const ordenNum = parseInt(editOrden.trim(), 10);
+    const latNum = parseCoordenada(editLat);
+    const lngNum = parseCoordenada(editLng);
+
+    if (isNaN(ordenNum) || ordenNum <= 0) {
+      Alert.alert("Orden inválido", "El número de orden debe ser mayor a 0.");
+      return;
+    }
+
+    if (isNaN(latNum) || isNaN(lngNum) || latNum === 0 || lngNum === 0) {
+      Alert.alert(
+        "Coordenadas inválidas",
+        "Verifica que la latitud y longitud tengan decimales válidos (ej. -0.2974 y -78.5542)."
+      );
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      const resp = await fetch(`${API_URL}/estaciones/${editandoId}/`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          nombre: editNombre.trim(),
+          orden: ordenNum,
+          latitud: latNum,
+          longitud: lngNum,
+          disponible: editDisponible,
+        }),
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        Alert.alert("Error al actualizar parada", errText);
+        return;
+      }
+
+      cerrarModalEdicion();
+      Alert.alert("Éxito", "Parada actualizada correctamente");
+      cargarDatos();
+    } catch {
+      Alert.alert("Error de red", "No se pudo conectar con el servidor");
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -123,33 +249,65 @@ export function AdminPanelScreen() {
         text: "Eliminar",
         style: "destructive",
         onPress: async () => {
-          const resp = await fetch(`${API_URL}/estaciones/${id}/`, {
-            method: "DELETE",
-            headers,
-          });
-          if (resp.ok || resp.status === 204) {
-            cargarDatos();
-          } else {
-            Alert.alert("Error", "No se pudo eliminar la parada");
+          try {
+            const resp = await fetch(`${API_URL}/estaciones/${id}/`, {
+              method: "DELETE",
+              headers,
+            });
+            if (resp.ok || resp.status === 204) {
+              cargarDatos();
+            } else {
+              const errText = await resp.text();
+              Alert.alert("Error", `No se pudo eliminar la parada (${resp.status}): ${errText}`);
+            }
+          } catch {
+            Alert.alert("Error de red", "No se pudo conectar con el servidor");
           }
         },
       },
     ]);
   };
 
+  // --- UNIDADES ---
+  const abrirModalEdicionUnidad = (u: Unidad) => {
+    setEditUnidadId(u.id);
+    setEditNumeroUnidad(u.numero_unidad);
+    setEditLatUnidad(String(u.latitud));
+    setEditLngUnidad(String(u.longitud));
+    setEditActiva(u.activa);
+    setModalUnidadVisible(true);
+  };
+
+  const cerrarModalEdicionUnidad = () => {
+    setModalUnidadVisible(false);
+    setEditUnidadId(null);
+  };
+
   const agregarUnidad = async () => {
-    if (!numeroUnidad.trim() || !latUnidad || !lngUnidad) {
+    if (guardando) return;
+
+    if (!numeroUnidad.trim() || !latUnidad.trim() || !lngUnidad.trim()) {
       Alert.alert("Campos incompletos", "Completa número de unidad, latitud y longitud.");
       return;
     }
+
+    const latNum = parseCoordenada(latUnidad);
+    const lngNum = parseCoordenada(lngUnidad);
+
+    if (isNaN(latNum) || isNaN(lngNum) || latNum === 0 || lngNum === 0) {
+      Alert.alert("Coordenadas inválidas", "Usa números con punto decimal (ej. -0.2298).");
+      return;
+    }
+
+    setGuardando(true);
     try {
       const resp = await fetch(`${API_URL}/unidades/`, {
         method: "POST",
         headers,
         body: JSON.stringify({
           numero_unidad: numeroUnidad.trim(),
-          latitud: parseFloat(latUnidad),
-          longitud: parseFloat(lngUnidad),
+          latitud: latNum,
+          longitud: lngNum,
           activa,
         }),
       });
@@ -166,6 +324,53 @@ export function AdminPanelScreen() {
       cargarDatos();
     } catch {
       Alert.alert("Error de red", "No se pudo conectar con el servidor");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const actualizarUnidad = async () => {
+    if (guardando || !editUnidadId) return;
+
+    if (!editNumeroUnidad.trim() || !editLatUnidad.trim() || !editLngUnidad.trim()) {
+      Alert.alert("Campos incompletos", "Completa número de unidad, latitud y longitud.");
+      return;
+    }
+
+    const latNum = parseCoordenada(editLatUnidad);
+    const lngNum = parseCoordenada(editLngUnidad);
+
+    if (isNaN(latNum) || isNaN(lngNum) || latNum === 0 || lngNum === 0) {
+      Alert.alert("Coordenadas inválidas", "Usa números con punto decimal (ej. -0.2298).");
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      const resp = await fetch(`${API_URL}/unidades/${editUnidadId}/`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          numero_unidad: editNumeroUnidad.trim(),
+          latitud: latNum,
+          longitud: lngNum,
+          activa: editActiva,
+        }),
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        Alert.alert("Error al actualizar unidad", errText);
+        return;
+      }
+
+      cerrarModalEdicionUnidad();
+      Alert.alert("Éxito", "Unidad actualizada correctamente");
+      cargarDatos();
+    } catch {
+      Alert.alert("Error de red", "No se pudo conectar con el servidor");
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -176,11 +381,19 @@ export function AdminPanelScreen() {
         text: "Eliminar",
         style: "destructive",
         onPress: async () => {
-          const resp = await fetch(`${API_URL}/unidades/${id}/`, {
-            method: "DELETE",
-            headers,
-          });
-          if (resp.ok || resp.status === 204) cargarDatos();
+          try {
+            const resp = await fetch(`${API_URL}/unidades/${id}/`, {
+              method: "DELETE",
+              headers,
+            });
+            if (resp.ok || resp.status === 204) {
+              cargarDatos();
+            } else {
+              Alert.alert("Error", "No se pudo eliminar la unidad");
+            }
+          } catch {
+            Alert.alert("Error de red", "No se pudo conectar con el servidor");
+          }
         },
       },
     ]);
@@ -226,6 +439,7 @@ export function AdminPanelScreen() {
 
       {tab === "paradas" ? (
         <>
+          {/* Formulario fijo solo para NUEVA parada */}
           <View style={styles.card}>
             <Text style={styles.subtitulo}>+ Nueva Parada</Text>
             <TextInput
@@ -237,7 +451,7 @@ export function AdminPanelScreen() {
             />
             <TextInput
               style={styles.input}
-              placeholder="Orden en la ruta (ej. 15)"
+              placeholder="Orden en la ruta (ej. 6)"
               placeholderTextColor={Colors.textMuted}
               keyboardType="numeric"
               value={orden}
@@ -245,7 +459,7 @@ export function AdminPanelScreen() {
             />
             <TextInput
               style={styles.input}
-              placeholder="Latitud (ej. -0.251234)"
+              placeholder="Latitud (ej. -0.2974)"
               placeholderTextColor={Colors.textMuted}
               keyboardType="numbers-and-punctuation"
               value={latParada}
@@ -253,7 +467,7 @@ export function AdminPanelScreen() {
             />
             <TextInput
               style={styles.input}
-              placeholder="Longitud (ej. -78.521234)"
+              placeholder="Longitud (ej. -78.5542)"
               placeholderTextColor={Colors.textMuted}
               keyboardType="numbers-and-punctuation"
               value={lngParada}
@@ -268,8 +482,17 @@ export function AdminPanelScreen() {
                 thumbColor={disponible ? Colors.accent : "#9CA3AF"}
               />
             </View>
-            <TouchableOpacity style={styles.btnGuardar} onPress={agregarParada} activeOpacity={0.85}>
-              <Text style={styles.btnGuardarTexto}>GUARDAR PARADA</Text>
+            <TouchableOpacity
+              style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
+              onPress={crearParada}
+              disabled={guardando}
+              activeOpacity={0.85}
+            >
+              {guardando ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.btnGuardarTexto}>GUARDAR PARADA</Text>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -285,12 +508,23 @@ export function AdminPanelScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemNombre}>{est.nombre}</Text>
                   <Text style={styles.itemMeta}>
-                    <Text style={{ color: est.disponible ? Colors.success : "#DC2626", fontWeight: "700" }}>
+                    <Text
+                      style={{
+                        color: est.disponible ? Colors.success : "#DC2626",
+                        fontWeight: "700",
+                      }}
+                    >
                       {est.disponible ? "● Disponible" : "● No disponible"}
                     </Text>{" "}
                     ({est.latitud}, {est.longitud})
                   </Text>
                 </View>
+                <TouchableOpacity
+                  style={styles.btnEditar}
+                  onPress={() => abrirModalEdicion(est)}
+                >
+                  <Ionicons name="create-outline" size={16} color={Colors.primary} />
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.btnEliminar}
                   onPress={() => eliminarParada(est.id, est.nombre)}
@@ -337,8 +571,17 @@ export function AdminPanelScreen() {
                 thumbColor={activa ? Colors.accent : "#9CA3AF"}
               />
             </View>
-            <TouchableOpacity style={styles.btnGuardar} onPress={agregarUnidad} activeOpacity={0.85}>
-              <Text style={styles.btnGuardarTexto}>GUARDAR UNIDAD</Text>
+            <TouchableOpacity
+              style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
+              onPress={agregarUnidad}
+              disabled={guardando}
+              activeOpacity={0.85}
+            >
+              {guardando ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.btnGuardarTexto}>GUARDAR UNIDAD</Text>
+              )}
             </TouchableOpacity>
           </View>
 
@@ -351,12 +594,23 @@ export function AdminPanelScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemNombre}>Unidad {u.numero_unidad}</Text>
                 <Text style={styles.itemMeta}>
-                  <Text style={{ color: u.activa ? Colors.success : Colors.textMuted, fontWeight: "700" }}>
+                  <Text
+                    style={{
+                      color: u.activa ? Colors.success : Colors.textMuted,
+                      fontWeight: "700",
+                    }}
+                  >
                     {u.activa ? "● En ruta" : "● Inactiva"}
                   </Text>{" "}
                   ({u.latitud}, {u.longitud})
                 </Text>
               </View>
+              <TouchableOpacity
+                style={styles.btnEditar}
+                onPress={() => abrirModalEdicionUnidad(u)}
+              >
+                <Ionicons name="create-outline" size={16} color={Colors.primary} />
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.btnEliminar}
                 onPress={() => eliminarUnidad(u.id, u.numero_unidad)}
@@ -367,6 +621,176 @@ export function AdminPanelScreen() {
           ))}
         </>
       )}
+
+      {/* Ventana emergente (Modal) para EDITAR parada */}
+      <Modal
+        visible={modalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={cerrarModalEdicion}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.subtitulo}>Editar Parada</Text>
+              <TouchableOpacity onPress={cerrarModalEdicion}>
+                <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalLabel}>Nombre</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Nombre de la parada"
+              placeholderTextColor={Colors.textMuted}
+              value={editNombre}
+              onChangeText={setEditNombre}
+            />
+
+            <Text style={styles.modalLabel}>Orden en la ruta</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Orden"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numeric"
+              value={editOrden}
+              onChangeText={setEditOrden}
+            />
+
+            <Text style={styles.modalLabel}>Latitud</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Latitud"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={editLat}
+              onChangeText={setEditLat}
+            />
+
+            <Text style={styles.modalLabel}>Longitud</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Longitud"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={editLng}
+              onChangeText={setEditLng}
+            />
+
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Parada disponible</Text>
+              <Switch
+                value={editDisponible}
+                onValueChange={setEditDisponible}
+                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
+                thumbColor={editDisponible ? Colors.accent : "#9CA3AF"}
+              />
+            </View>
+
+            <View style={styles.modalBotones}>
+              <TouchableOpacity
+                style={styles.btnCancelarModal}
+                onPress={cerrarModalEdicion}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.btnCancelarModalTexto}>CANCELAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnActualizarModal, guardando && { opacity: 0.65 }]}
+                onPress={actualizarParada}
+                disabled={guardando}
+                activeOpacity={0.85}
+              >
+                {guardando ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnGuardarTexto}>ACTUALIZAR</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Ventana emergente (Modal) para EDITAR unidad */}
+      <Modal
+        visible={modalUnidadVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={cerrarModalEdicionUnidad}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.subtitulo}>Editar Unidad</Text>
+              <TouchableOpacity onPress={cerrarModalEdicionUnidad}>
+                <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalLabel}>Número de unidad</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ej. ECO-104"
+              placeholderTextColor={Colors.textMuted}
+              value={editNumeroUnidad}
+              onChangeText={setEditNumeroUnidad}
+            />
+
+            <Text style={styles.modalLabel}>Latitud</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Latitud"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={editLatUnidad}
+              onChangeText={setEditLatUnidad}
+            />
+
+            <Text style={styles.modalLabel}>Longitud</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Longitud"
+              placeholderTextColor={Colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={editLngUnidad}
+              onChangeText={setEditLngUnidad}
+            />
+
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Unidad activa en ruta</Text>
+              <Switch
+                value={editActiva}
+                onValueChange={setEditActiva}
+                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
+                thumbColor={editActiva ? Colors.accent : "#9CA3AF"}
+              />
+            </View>
+
+            <View style={styles.modalBotones}>
+              <TouchableOpacity
+                style={styles.btnCancelarModal}
+                onPress={cerrarModalEdicionUnidad}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.btnCancelarModalTexto}>CANCELAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnActualizarModal, guardando && { opacity: 0.65 }]}
+                onPress={actualizarUnidad}
+                disabled={guardando}
+                activeOpacity={0.85}
+              >
+                {guardando ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnGuardarTexto}>ACTUALIZAR</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -402,7 +826,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  subtitulo: { fontSize: 17, fontWeight: "800", color: Colors.primary, marginBottom: 14 },
+  subtitulo: { fontSize: 17, fontWeight: "800", color: Colors.primary, marginBottom: 12 },
   input: {
     borderWidth: 1,
     borderColor: Colors.border,
@@ -459,10 +883,73 @@ const styles = StyleSheet.create({
   },
   itemNombre: { fontSize: 15, fontWeight: "700", color: Colors.primary },
   itemMeta: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  btnEditar: {
+    backgroundColor: "#E0E7FF",
+    padding: 10,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
   btnEliminar: {
     backgroundColor: "#FEE2E2",
     padding: 10,
     borderRadius: 10,
     marginLeft: 8,
+  },
+  // Estilos del Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    backgroundColor: Colors.card,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textMuted,
+    marginBottom: 4,
+  },
+  modalBotones: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  btnCancelarModal: {
+    flex: 1,
+    backgroundColor: "#E5E7EB",
+    paddingVertical: 13,
+    borderRadius: 24,
+    alignItems: "center",
+  },
+  btnCancelarModalTexto: {
+    color: Colors.primary,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  btnActualizarModal: {
+    flex: 1,
+    backgroundColor: Colors.accent,
+    paddingVertical: 13,
+    borderRadius: 24,
+    alignItems: "center",
   },
 });

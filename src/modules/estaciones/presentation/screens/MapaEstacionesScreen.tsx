@@ -64,6 +64,7 @@ const VELOCIDAD_METROS_POR_MINUTO = 366;
 export function MapaEstacionesScreen() {
   const mapRef = useRef<MapView | null>(null);
   const alertaMostradaRef = useRef(false);
+  const yaCentroEnUsuarioRef = useRef(false);
 
   const [estaciones, setEstaciones] = useState<Estacion[]>([]);
   const [unidadesEnRuta, setUnidadesEnRuta] = useState<UnidadEnRuta[]>([]);
@@ -73,6 +74,21 @@ export function MapaEstacionesScreen() {
   const [ubicacionUsuario, setUbicacionUsuario] =
     useState<Location.LocationObjectCoords | null>(null);
   const [gpsApagado, setGpsApagado] = useState(false);
+
+  const centrarSiEsPrimeraVez = (coords: Location.LocationObjectCoords) => {
+    if (!yaCentroEnUsuarioRef.current && mapRef.current) {
+      yaCentroEnUsuarioRef.current = true;
+      mapRef.current.animateToRegion(
+        {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          latitudeDelta: 0.02,
+          longitudeDelta: 0.02,
+        },
+        600
+      );
+    }
+  };
 
   const verificarYActivarGps = async (mostrarModal = true): Promise<boolean> => {
     const servicioActivo = await Location.hasServicesEnabledAsync();
@@ -147,6 +163,7 @@ export function MapaEstacionesScreen() {
         try {
           const posicionInicial = await Location.getCurrentPositionAsync({});
           setUbicacionUsuario(posicionInicial.coords);
+          centrarSiEsPrimeraVez(posicionInicial.coords);
         } catch {}
       }
 
@@ -159,6 +176,7 @@ export function MapaEstacionesScreen() {
         (nuevaUbicacion) => {
           setGpsApagado(false);
           setUbicacionUsuario(nuevaUbicacion.coords);
+          centrarSiEsPrimeraVez(nuevaUbicacion.coords);
         }
       );
 
@@ -489,7 +507,7 @@ export function MapaEstacionesScreen() {
           />
         )}
 
-        {/* Paradas / Estaciones */}
+        {/* Paradas / Estaciones colores */}
         {estaciones.map((estacion) => {
           const cerca = tieneEcoviaCerca(estacion);
 
@@ -500,12 +518,18 @@ export function MapaEstacionesScreen() {
                 latitude: estacion.latitud,
                 longitude: estacion.longitud,
               }}
-              pinColor={estacion.disponible ? Colors.accent : "#DC2626"}
+              pinColor={estacion.disponible ? Colors.accent : undefined}
+              tracksViewChanges={false}
               onPress={() => {
                 perifericosService.vibrarImpacto();
                 setEstacionSeleccionada(estacion);
               }}
             >
+              {/* Si está cerrada, dibuja un pin gris sólido personalizado */}
+              {!estacion.disponible && (
+                <Ionicons name="location" size={38} color="#6B7280" />
+              )}
+
               <Callout>
                 <View style={styles.globo}>
                   <Text style={styles.titulo}>

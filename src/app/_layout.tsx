@@ -21,7 +21,8 @@ export default function RootLayout() {
 
         {/* Pantallas con botón de retroceder (Admin, Usuario y Estaciones) */}
         <Stack.Screen name="admin" options={{ title: "Panel Administrador" }} />
-        <Stack.Screen name="explore" options={{ title: "Mapa Ecovía" }} />
+        <Stack.Screen name="explore" options={{ title: "Herramientas" }} />
+        
       </Stack>
     </AuthProvider>
   );
