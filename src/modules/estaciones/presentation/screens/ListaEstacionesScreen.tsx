@@ -1,20 +1,27 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { Stack, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "../../../../constants/Colors";
 import type { Estacion } from "../../domain/entities/Estacion";
 import { ApiEstacionRepository } from "../../infrastructure/repositories/ApiEstacionRepository";
 
 export function ListaEstacionesScreen() {
+  const router = useRouter();
   const [estaciones, setEstaciones] = useState<Estacion[]>([]);
+  const [busqueda, setBusqueda] = useState("");
   const [cargando, setCargando] = useState(true);
   const [paradaSeleccionada, setParadaSeleccionada] = useState<Estacion | null>(
     null
@@ -36,59 +43,129 @@ export function ListaEstacionesScreen() {
     cargar();
   }, []);
 
-  if (cargando) {
-    return (
-      <View style={styles.centrado}>
-        <ActivityIndicator size="large" color={Colors.accent} />
-      </View>
+  const estacionesFiltradas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return estaciones;
+
+    return estaciones.filter(
+      (item) =>
+        item.nombre.toLowerCase().includes(q) ||
+        String(item.orden).includes(q)
     );
-  }
+  }, [estaciones, busqueda]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
-      <FlatList
-        data={estaciones}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.lista}
-        renderItem={({ item }) => (
-          <Pressable
-            style={({ pressed }) => [
-              styles.fila,
-              pressed && { opacity: 0.7 },
-            ]}
-            onPress={() => {
-              console.log("Tocaste:", item.nombre);
-              setParadaSeleccionada(item);
-            }}
-          >
-            <View style={styles.numeroCirculo}>
-              <Text style={styles.numeroTexto}>{item.orden}</Text>
-            </View>
-            <View style={styles.info}>
-              <Text style={styles.nombre}>{item.nombre}</Text>
-              <Text style={styles.coordenadas}>
-                Parada #{item.orden} del corredor
-              </Text>
-            </View>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar barStyle="light-content" />
 
-            <View
-              style={[
-                styles.badge,
-                item.disponible ? styles.badgeVerde : styles.badgeRojo,
-              ]}
+      {/* ENCABEZADO AZUL MARINO REDONDEADO */}
+      <View style={styles.header}>
+        <View style={styles.headerTopRow}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => router.back()}
+              activeOpacity={0.8}
             >
-              <Text
-                style={[
-                  styles.badgeTexto,
-                  item.disponible ? styles.textoVerde : styles.textoRojo,
+              <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Lista de Paradas</Text>
+          </View>
+
+          <View style={styles.countBadge}>
+            <Text style={styles.countBadgeText}>
+              {estacionesFiltradas.length}{" "}
+              {estacionesFiltradas.length === 1 ? "parada" : "paradas"}
+            </Text>
+          </View>
+        </View>
+
+        {/* Buscador en píldora */}
+        <View style={styles.searchContainer}>
+          <Ionicons
+            name="search-outline"
+            size={18}
+            color="#64748B"
+            style={{ marginRight: 8 }}
+          />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar parada o número..."
+            placeholderTextColor="#94A3B8"
+            value={busqueda}
+            onChangeText={setBusqueda}
+            autoCorrect={false}
+          />
+          {busqueda.length > 0 && (
+            <TouchableOpacity onPress={() => setBusqueda("")}>
+              <Ionicons name="close-circle" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* LISTA DE PARADAS */}
+      <View style={styles.body}>
+        {cargando ? (
+          <View style={styles.centrado}>
+            <ActivityIndicator size="large" color={Colors.accent} />
+          </View>
+        ) : (
+          <FlatList
+            data={estacionesFiltradas}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.lista}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={styles.centrado}>
+                <Ionicons name="bus-outline" size={38} color="#94A3B8" />
+                <Text style={styles.emptyText}>
+                  No se encontraron paradas.
+                </Text>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.fila,
+                  pressed && { opacity: 0.7 },
                 ]}
+                onPress={() => {
+                  console.log("Tocaste:", item.nombre);
+                  setParadaSeleccionada(item);
+                }}
               >
-                {item.disponible ? "● Disponible" : "● Cerrada"}
-              </Text>
-            </View>
-          </Pressable>
+                <View style={styles.numeroCirculo}>
+                  <Text style={styles.numeroTexto}>{item.orden}</Text>
+                </View>
+                <View style={styles.info}>
+                  <Text style={styles.nombre}>{item.nombre}</Text>
+                  <Text style={styles.coordenadas}>
+                    Parada #{item.orden} del corredor
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.badge,
+                    item.disponible ? styles.badgeVerde : styles.badgeRojo,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.badgeTexto,
+                      item.disponible ? styles.textoVerde : styles.textoRojo,
+                    ]}
+                  >
+                    {item.disponible ? "● Disponible" : "● Cerrada"}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+          />
         )}
-      />
+      </View>
 
       {/* Modal tipo Bottom Sheet al tocar una parada */}
       <Modal
@@ -157,18 +234,87 @@ export function ListaEstacionesScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+  },
+  header: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 18,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#12386B",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: 19,
+    fontWeight: "800",
+  },
+  countBadge: {
+    backgroundColor: "#12386B",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 16,
+  },
+  countBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    height: 44,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  body: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
   centrado: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: Colors.background,
+    paddingVertical: 40,
+    gap: 10,
   },
-  lista: { padding: 16, gap: 10 },
+  emptyText: {
+    color: Colors.textMuted,
+    fontSize: 14,
+  },
+  lista: { padding: 16, gap: 10, paddingBottom: 28 },
   fila: {
     flexDirection: "row",
     alignItems: "center",
@@ -184,9 +330,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   numeroCirculo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.primary,
     borderWidth: 2,
     borderColor: Colors.accent,
@@ -195,7 +341,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   numeroTexto: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
-  info: { flex: 1 },
+  info: { flex: 1, marginRight: 8 },
   nombre: { fontSize: 16, fontWeight: "800", color: Colors.primary },
   coordenadas: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },

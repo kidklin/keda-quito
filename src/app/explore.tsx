@@ -1,283 +1,282 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Accelerometer } from 'expo-sensors';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors } from '../constants/Colors';
+import {
+  ActivityIndicator,
+  Alert,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { perifericosService } from '../core/hardware/perifericosService';
 
 export default function ExploreScreen() {
-  // Permisos de cámara
+  const router = useRouter();
   const [permisoCamara, solicitarPermisoCamara] = useCameraPermissions();
-  const [escaneando, setEscaneando] = useState(false);
+  const [escaneado, setEscaneado] = useState(false);
   const [ultimoCodigo, setUltimoCodigo] = useState<string | null>(null);
 
-  // Sensor Acelerómetro
-  const [aceleracion, setAceleracion] = useState({ x: 0, y: 0, z: 0 });
-  const [sensorActivo, setSensorActivo] = useState(true);
-
+  // Pide permiso automáticamente apenas entras a la pantalla
   useEffect(() => {
-    if (!sensorActivo) return;
-    Accelerometer.setUpdateInterval(500);
-    const suscripcion = Accelerometer.addListener((datos) => {
-      setAceleracion(datos);
-    });
-    return () => suscripcion.remove();
-  }, [sensorActivo]);
-
-  const abrirEscaner = async () => {
-    if (!permisoCamara?.granted) {
-      const respuesta = await solicitarPermisoCamara();
-      if (!respuesta.granted) {
-        Alert.alert(
-          'Permiso requerido',
-          'Debes permitir el acceso a la cámara para escanear códigos QR de Ecovía.'
-        );
-        return;
-      }
+    if (permisoCamara && !permisoCamara.granted && permisoCamara.canAskAgain) {
+      solicitarPermisoCamara();
     }
-    setUltimoCodigo(null);
-    setEscaneando(true);
-  };
+  }, [permisoCamara]);
 
   const handleCodigoEscaneado = async ({ data }: { data: string }) => {
-    setEscaneando(false);
+    if (escaneado) return;
+    setEscaneado(true);
     setUltimoCodigo(data);
     await perifericosService.vibrarExito();
-    Alert.alert('QR Validado', `Código de estación/unidad leído:\n${data}`);
+
+    Alert.alert(
+      'QR Validado',
+      `Código de estación/unidad leído:\n${data}`,
+      [
+        {
+          text: 'Escanear otro',
+          onPress: () => setEscaneado(false),
+        },
+        {
+          text: 'Listo',
+          style: 'cancel',
+        },
+      ]
+    );
   };
 
-  const magnitud = Math.sqrt(
-    aceleracion.x ** 2 + aceleracion.y ** 2 + aceleracion.z ** 2
-  );
-  const estadoMovimiento =
-    magnitud > 1.35 ? 'En movimiento / Caminando' : 'En reposo / Esperando unidad';
-
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.header}>Herramientas del Pasajero</Text>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar barStyle="light-content" />
 
-      {/* SECCIÓN 1: ESCÁNER QR CON CÁMARA */}
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.iconBadge}>
-            <Ionicons name="qr-code-outline" size={22} color={Colors.accent} />
-          </View>
-          <Text style={styles.cardTitle}>Escáner QR de Parada / Unidad</Text>
-        </View>
-
-        <Text style={styles.cardDesc}>
-          Valida el código QR ubicado en los andenes de la Ecovía.
-        </Text>
-
-        {escaneando ? (
-          <View style={styles.cameraWrapper}>
-            <CameraView
-              style={styles.camera}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128'] }}
-              onBarcodeScanned={handleCodigoEscaneado}
-            />
-            <TouchableOpacity
-              style={styles.btnSecondary}
-              onPress={() => setEscaneando(false)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.btnText}>CERRAR CÁMARA</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity style={styles.btnPrimary} onPress={abrirEscaner} activeOpacity={0.85}>
-            <Ionicons name="scan-outline" size={18} color="#FFF" style={{ marginRight: 8 }} />
-            <Text style={styles.btnText}>ESCANEAR CÓDIGO QR</Text>
-          </TouchableOpacity>
-        )}
-
-        {ultimoCodigo && (
-          <View style={styles.resultBox}>
-            <Text style={styles.resultLabel}>Último QR validado:</Text>
-            <Text style={styles.resultValue}>{ultimoCodigo}</Text>
-          </View>
-        )}
-      </View>
-
-      {/* SECCIÓN 2: SENSOR ACELERÓMETRO */}
-      <View style={styles.card}>
-        <View style={styles.cardHeaderRow}>
-          <View style={styles.iconBadge}>
-            <Ionicons name="walk-outline" size={22} color={Colors.accent} />
-          </View>
-          <Text style={styles.cardTitle}>Sensor de Movimiento</Text>
-        </View>
-
-        <View style={styles.statusContainer}>
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: magnitud > 1.35 ? Colors.accent : Colors.success },
-            ]}
-          />
-          <Text style={styles.statusBadge}>{estadoMovimiento}</Text>
-        </View>
-
-        <Text style={styles.coords}>
-          X: {aceleracion.x.toFixed(2)}  |  Y: {aceleracion.y.toFixed(2)}  |  Z:{' '}
-          {aceleracion.z.toFixed(2)}
-        </Text>
-
+      {/* ENCABEZADO AZUL MARINO */}
+      <View style={styles.header}>
         <TouchableOpacity
-          style={styles.btnOutline}
-          onPress={() => setSensorActivo(!sensorActivo)}
+          style={styles.backBtn}
+          onPress={() => router.back()}
           activeOpacity={0.8}
         >
-          <Ionicons
-            name={sensorActivo ? 'pause-circle-outline' : 'play-circle-outline'}
-            size={18}
-            color={Colors.primary}
-            style={{ marginRight: 6 }}
-          />
-          <Text style={styles.btnOutlineText}>
-            {sensorActivo ? 'Pausar Sensor' : 'Reanudar Sensor'}
-          </Text>
+          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>Escáner QR</Text>
       </View>
-    </ScrollView>
+
+      {/* ESTADO 1: CARGANDO PERMISOS */}
+      {!permisoCamara ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color="#FF9538" />
+          <Text style={styles.infoText}>Iniciando cámara...</Text>
+        </View>
+      ) : !permisoCamara.granted ? (
+        /* ESTADO 2: SIN PERMISO DE CÁMARA */
+        <View style={styles.centerBox}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="camera-outline" size={38} color="#FF9538" />
+          </View>
+          <Text style={styles.permTitle}>Acceso a la cámara</Text>
+          <Text style={styles.infoText}>
+            Necesitamos permiso para usar tu cámara y escanear los códigos QR de
+            las paradas o unidades de Ecovía.
+          </Text>
+          <TouchableOpacity
+            style={styles.btnPrimary}
+            onPress={solicitarPermisoCamara}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.btnText}>PERMITIR CÁMARA</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        /* ESTADO 3: CÁMARA ACTIVA EN PANTALLA COMPLETA */
+        <View style={styles.cameraContainer}>
+          <CameraView
+            style={styles.camera}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128'] }}
+            onBarcodeScanned={escaneado ? undefined : handleCodigoEscaneado}
+          />
+
+          {/* Marco visual de escaneo */}
+          <View style={styles.overlay} pointerEvents="box-none">
+            <Text style={styles.hintText}>
+              Apunta al código QR de la parada o unidad
+            </Text>
+
+            <View style={styles.scanFrame} />
+
+            {ultimoCodigo ? (
+              <View style={styles.resultBox}>
+                <Text style={styles.resultLabel}>Último QR validado:</Text>
+                <Text style={styles.resultValue}>{ultimoCodigo}</Text>
+
+                {escaneado && (
+                  <TouchableOpacity
+                    style={styles.btnReescanear}
+                    onPress={() => setEscaneado(false)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons
+                      name="scan-outline"
+                      size={16}
+                      color="#1A202C"
+                      style={{ marginRight: 6 }}
+                    />
+                    <Text style={styles.btnReescanearText}>Escanear otro QR</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
+              <View style={styles.bottomSpacer} />
+            )}
+          </View>
+        </View>
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 20,
-    backgroundColor: Colors.background,
-    flexGrow: 1,
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#00224D',
   },
   header: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Colors.primary,
-    marginBottom: 16,
-  },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    backgroundColor: '#00224D',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
   },
-  iconBadge: {
-    width: 38,
-    height: 38,
+  backBtn: {
+    width: 36,
+    height: 36,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: '#12386B',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.primary,
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+  centerBox: {
     flex: 1,
+    backgroundColor: '#F3F6FA',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+    gap: 12,
   },
-  cardDesc: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    marginBottom: 16,
-    lineHeight: 18,
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFEAD5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
   },
-  cameraWrapper: {
-    height: 260,
-    borderRadius: 14,
-    overflow: 'hidden',
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  permTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#00224D',
+  },
+  infoText: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  btnPrimary: {
+    backgroundColor: '#FF9538',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 24,
+  },
+  btnText: {
+    color: '#1A202C',
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  cameraContainer: {
+    flex: 1,
+    position: 'relative',
+    backgroundColor: '#000000',
   },
   camera: {
     flex: 1,
   },
-  btnPrimary: {
-    flexDirection: 'row',
-    backgroundColor: Colors.accent,
-    padding: 14,
-    borderRadius: 24,
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 20,
   },
-  btnSecondary: {
-    backgroundColor: Colors.primary,
-    padding: 12,
-    alignItems: 'center',
+  hintText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+    backgroundColor: 'rgba(0, 34, 77, 0.78)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    overflow: 'hidden',
   },
-  btnText: {
-    color: '#FFF',
-    fontWeight: '800',
-    fontSize: 13,
-    letterSpacing: 0.6,
+  scanFrame: {
+    width: 240,
+    height: 240,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: '#FF9538',
+    backgroundColor: 'transparent',
+  },
+  bottomSpacer: {
+    height: 60,
   },
   resultBox: {
-    marginTop: 14,
-    padding: 12,
-    backgroundColor: Colors.accentSoft,
-    borderRadius: 12,
+    width: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 16,
+    padding: 14,
     borderLeftWidth: 4,
-    borderLeftColor: Colors.accent,
+    borderLeftColor: '#FF9538',
   },
   resultLabel: {
     fontSize: 12,
-    color: Colors.primary,
+    color: '#00224D',
     fontWeight: '700',
   },
   resultValue: {
     fontSize: 14,
-    color: Colors.textDark,
+    color: '#1E293B',
     marginTop: 2,
     fontWeight: '600',
   },
-  statusContainer: {
+  btnReescanear: {
+    marginTop: 10,
+    backgroundColor: '#FF9538',
+    borderRadius: 20,
+    paddingVertical: 10,
     flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 8,
-  },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  statusBadge: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  coords: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    marginBottom: 14,
-  },
-  btnOutline: {
-    flexDirection: 'row',
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    padding: 12,
-    borderRadius: 24,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  btnOutlineText: {
-    color: Colors.primary,
-    fontWeight: '700',
-    fontSize: 14,
+  btnReescanearText: {
+    color: '#1A202C',
+    fontSize: 13,
+    fontWeight: '800',
   },
 });

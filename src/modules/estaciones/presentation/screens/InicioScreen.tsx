@@ -1,143 +1,206 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import {
-  SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
-import { Colors } from "../../../../constants/Colors";
-import { useAuth } from "../../../../core/auth/AuthContext";
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../../../core/auth/AuthContext';
 
 export function InicioScreen() {
   const router = useRouter();
   const { isAdmin, username, logout } = useAuth();
 
+  const nombreMostrar = username || 'Pasajero';
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.contenedor}>
-        {/* Encabezado */}
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar barStyle="light-content" />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ENCABEZADO AZUL MARINO */}
         <View style={styles.header}>
-          <Text style={styles.etiqueta}>CORREDOR ORIENTAL • QUITO</Text>
-          <Text style={styles.titulo}>Ecovía en Vivo</Text>
-          <Text style={styles.subtitulo}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.userInfo}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {nombreMostrar.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View>
+                <Text style={styles.subLabel}>Corredor Oriental · Quito</Text>
+                <Text style={styles.greeting}>Hola, {nombreMostrar}</Text>
+              </View>
+            </View>
+
+            <View style={styles.headerActions}>
+              {/* Ícono de Perfil */}
+              <TouchableOpacity
+                style={styles.iconCircleBtn}
+                onPress={() => router.push('/configuracion' as any)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="person-outline" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              {/* Ícono de Cerrar Sesión */}
+              <TouchableOpacity
+                style={styles.iconCircleBtn}
+                onPress={logout}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Text style={styles.heroTitle}>Ecovía en Vivo</Text>
+
+          <Text style={styles.heroSubtitle}>
             Consulta el estado de las paradas y detecta unidades cercanas en tu
             recorrido.
           </Text>
         </View>
 
-        {/* Tarjeta 1: Ir al Mapa */}
-        <TouchableOpacity
-          style={[styles.tarjeta, styles.tarjetaPrincipal]}
-          activeOpacity={0.85}
-          onPress={() => router.push("/estaciones/mapa")}
-        >
-          <View style={styles.cardTopRow}>
-            <View style={styles.iconCircleAccent}>
-              <Ionicons name="map" size={22} color="#FFFFFF" />
-            </View>
-            <Text style={styles.tarjetaTituloBlanco}>Mapa de Estaciones</Text>
-          </View>
-          <Text style={styles.tarjetaDescBlanco}>
-            Visualiza las paradas en el mapa y verifica si hay una Ecovía
-            cerca.
-          </Text>
-          <Text style={styles.accionNaranja}>Abrir mapa →</Text>
-        </TouchableOpacity>
-
-        {/* Tarjeta 2: Ir a la Lista */}
-        <TouchableOpacity
-          style={styles.tarjeta}
-          activeOpacity={0.85}
-          onPress={() => router.push("/estaciones")}
-        >
-          <View style={styles.cardTopRow}>
-            <View style={styles.iconCircleDark}>
-              <Ionicons name="bus" size={20} color={Colors.accent} />
-            </View>
-            <Text style={styles.tarjetaTitulo}>Lista de Paradas</Text>
-          </View>
-          <Text style={styles.tarjetaDesc}>
-            Revisa el orden completo de las estaciones y cuáles están
-            disponibles.
-          </Text>
-          <Text style={styles.accionPrimaria}>Ver listado →</Text>
-        </TouchableOpacity>
-
-        {/* Tarjeta 3: Escáner QR y Sensores (Cámara + Acelerómetro) */}
-        <TouchableOpacity
-          style={styles.tarjeta}
-          activeOpacity={0.85}
-          onPress={() => router.push("/explore")}
-        >
-          <View style={styles.cardTopRow}>
-            <View style={styles.iconCircleDark}>
-              <Ionicons name="qr-code-outline" size={20} color={Colors.accent} />
-            </View>
-            <Text style={styles.tarjetaTitulo}>Escáner QR y Sensores</Text>
-          </View>
-          <Text style={styles.tarjetaDesc}>
-            Escanea el código QR de la parada con la cámara o monitorea el
-            movimiento de la unidad con el acelerómetro.
-          </Text>
-          <Text style={styles.accionPrimaria}>Abrir escáner y sensores →</Text>
-        </TouchableOpacity>
-
-        {/* Tarjeta 4: Panel de Administración (solo admins) */}
-        {isAdmin && (
-          <TouchableOpacity
-            style={[
-              styles.tarjeta,
-              { borderWidth: 1.5, borderColor: Colors.accent },
-            ]}
-            activeOpacity={0.85}
-            onPress={() => router.push("/estaciones/admin")}
-          >
-            <View style={styles.cardTopRow}>
-              <View style={styles.iconCircleAccent}>
-                <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
+        {/* CONTENIDO PRINCIPAL */}
+        <View style={styles.body}>
+          {/* TARJETA DESTACADA: MAPA DE ESTACIONES */}
+          <View style={styles.mapCard}>
+            <View style={styles.mapCardHeader}>
+              <View style={styles.mapIconBox}>
+                <Ionicons name="map-outline" size={26} color="#00224D" />
               </View>
-              <Text style={styles.tarjetaTitulo}>Panel de Administración</Text>
+              <View style={styles.mapCardText}>
+                <Text style={styles.mapCardTitle}>Mapa de Estaciones</Text>
+                <Text style={styles.mapCardSubtitle}>
+                  Visualiza paradas y unidades cercanas.
+                </Text>
+              </View>
             </View>
-            <Text style={styles.tarjetaDesc}>
-              Insertar nuevas paradas, eliminar estaciones y agregar unidades de
-              Ecovía.
-            </Text>
-            <Text style={styles.accionNaranja}>
-              Gestionar paradas y unidades →
-            </Text>
-          </TouchableOpacity>
-        )}
 
-        <TouchableOpacity
-          onPress={logout}
-          style={styles.logoutBtn}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="log-out-outline" size={18} color={Colors.accent} style={{ marginRight: 6 }} />
-          <Text style={styles.logoutText}>
-            Cerrar sesión ({username})
-          </Text>
-        </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.mapButton}
+              onPress={() => router.push('/estaciones/mapa')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.mapButtonText}>Abrir mapa</Text>
+              <Ionicons
+                name="arrow-forward"
+                size={18}
+                color="#1A202C"
+                style={{ marginLeft: 8 }}
+              />
+            </TouchableOpacity>
+          </View>
 
-        {/* Bloque informativo del servicio */}
-        <View style={styles.infoBox}>
-          <Text style={styles.infoTitulo}>Información del servicio</Text>
-          <View style={styles.filaInfo}>
-            <Text style={styles.infoLabel}>Tarifa general:</Text>
-            <Text style={styles.infoValor}>$0.35 USD</Text>
+          {/* FILA DE 2 TARJETAS: LISTA DE PARADAS Y ESCÁNER QR */}
+          <View style={styles.gridRow}>
+            <TouchableOpacity
+              style={styles.gridCard}
+              onPress={() => router.push('/estaciones')}
+              activeOpacity={0.85}
+            >
+              <View style={styles.gridIconBox}>
+                <Ionicons name="bus-outline" size={22} color="#FFFFFF" />
+              </View>
+              <Text style={styles.gridCardTitle}>Lista de Paradas</Text>
+              <Text style={styles.gridCardSubtitle}>
+                Orden y estado de estaciones.
+              </Text>
+              <View style={styles.gridCardFooter}>
+                <Text style={styles.gridCardLink}>Ver listado</Text>
+                <Ionicons name="arrow-forward" size={16} color="#00224D" />
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.gridCard}
+              onPress={() => router.push('/explore')}
+              activeOpacity={0.85}
+            >
+              <View style={styles.gridIconBox}>
+                <Ionicons name="qr-code-outline" size={22} color="#FFFFFF" />
+              </View>
+              <Text style={styles.gridCardTitle}>Escáner QR</Text>
+              <Text style={styles.gridCardSubtitle}>
+                Valida el código QR en la parada.
+              </Text>
+              <View style={styles.gridCardFooter}>
+                <Text style={styles.gridCardLink}>Abrir escáner</Text>
+                <Ionicons name="arrow-forward" size={16} color="#00224D" />
+              </View>
+            </TouchableOpacity>
           </View>
-          <View style={styles.filaInfo}>
-            <Text style={styles.infoLabel}>Tarifa reducida:</Text>
-            <Text style={styles.infoValor}>
-              $0.17 USD (estudiantes / 3ra edad)
-            </Text>
-          </View>
-          <View style={[styles.filaInfo, { borderBottomWidth: 0 }]}>
-            <Text style={styles.infoLabel}>Horario habitual:</Text>
-            <Text style={styles.infoValor}>05:00 a 22:00</Text>
+
+          {/* PANEL DE ADMINISTRACIÓN (SOLO VISIBLE PARA SUPERUSUARIO / ADMIN) */}
+          {isAdmin && (
+            <TouchableOpacity
+              style={styles.adminCard}
+              onPress={() => router.push('/estaciones/admin')}
+              activeOpacity={0.85}
+            >
+              <View style={styles.adminHeaderRow}>
+                <View style={styles.adminIconBox}>
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={24}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <View style={styles.adminTextWrap}>
+                  <Text style={styles.adminTitle}>Panel de Administración</Text>
+                  <Text style={styles.adminSubtitle}>
+                    Insertar nuevas paradas, eliminar estaciones y agregar
+                    unidades de Ecovía.
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.adminFooter}>
+                <Text style={styles.adminLink}>
+                  Gestionar paradas y unidades
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color="#EA580C" />
+              </View>
+            </TouchableOpacity>
+          )}
+
+          {/* INFORMACIÓN DEL SERVICIO */}
+          <View style={styles.sectionCard}>
+            <View style={styles.infoHeaderRow}>
+              <View style={styles.infoIconCircle}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={20}
+                  color="#FF7A00"
+                />
+              </View>
+              <Text style={styles.sectionTitle}>Información del servicio</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Tarifa general</Text>
+              <Text style={styles.infoValue}>$0.35 USD</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Tarifa reducida</Text>
+              <Text style={styles.infoValue}>
+                $0.17 USD (estudiantes / 3ra edad)
+              </Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Horario habitual</Text>
+              <Text style={styles.infoValue}>05:00 a 22:00</Text>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -146,123 +209,282 @@ export function InicioScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.background },
-  contenedor: { padding: 20, gap: 16 },
-  header: { marginTop: 10, marginBottom: 6 },
-  etiqueta: {
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#00224D',
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: '#F3F6FA',
+  },
+  scrollContent: {
+    paddingBottom: 28,
+  },
+  header: {
+    backgroundColor: '#00224D',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 56,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  userInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#12386B',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 17,
+  },
+  subLabel: {
+    color: '#B8C7DC',
     fontSize: 12,
-    fontWeight: "800",
-    color: Colors.accent,
-    letterSpacing: 1.2,
-    marginBottom: 4,
   },
-  titulo: { fontSize: 30, fontWeight: "800", color: Colors.primary },
-  subtitulo: {
-    fontSize: 14,
-    color: Colors.textMuted,
-    marginTop: 6,
-    lineHeight: 21,
+  greeting: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
   },
-  tarjeta: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 20,
+  headerActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  iconCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#12386B',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 28,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  heroSubtitle: {
+    color: '#D2DEED',
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  body: {
+    paddingHorizontal: 16,
+    marginTop: -34,
+    gap: 16,
+  },
+  mapCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 18,
+    shadowColor: '#00224D',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  mapCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 16,
+  },
+  mapIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#FFEAD5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mapCardText: {
+    flex: 1,
+  },
+  mapCardTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#00224D',
+  },
+  mapCardSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  mapButton: {
+    backgroundColor: '#FF9538',
+    borderRadius: 26,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mapButtonText: {
+    color: '#1A202C',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  gridCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.primary,
+    borderColor: '#E5EBF2',
+    shadowColor: '#00224D',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
-  tarjetaPrincipal: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  gridIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#00224D',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
   },
-  cardTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
+  gridCardTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#00224D',
     marginBottom: 4,
   },
-  iconCircleAccent: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: Colors.accent,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
+  gridCardSubtitle: {
+    fontSize: 12.5,
+    color: '#64748B',
+    lineHeight: 17,
+    marginBottom: 14,
   },
-  iconCircleDark: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
+  gridCardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#EDF2F7',
+    paddingTop: 10,
   },
-  tarjetaTituloBlanco: { fontSize: 18, fontWeight: "700", color: "#ffffff" },
-  tarjetaDescBlanco: {
-    fontSize: 14,
-    color: "#D1D5DB",
-    marginTop: 6,
-    lineHeight: 20,
+  gridCardLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#00224D',
   },
-  accionNaranja: {
-    marginTop: 14,
-    fontSize: 14,
-    fontWeight: "700",
-    color: Colors.accent,
+  adminCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#FF9538',
+    shadowColor: '#FF9538',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
   },
-  tarjetaTitulo: { fontSize: 18, fontWeight: "700", color: Colors.primary },
-  tarjetaDesc: {
-    fontSize: 14,
-    color: Colors.textMuted,
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  accionPrimaria: {
-    marginTop: 14,
-    fontSize: 14,
-    fontWeight: "700",
-    color: Colors.primary,
-  },
-  logoutBtn: {
-    flexDirection: "row",
-    marginTop: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: Colors.primary,
-  },
-  logoutText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  infoBox: {
-    backgroundColor: Colors.card,
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginTop: 4,
-  },
-  infoTitulo: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.primary,
+  adminHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
     marginBottom: 12,
   },
-  filaInfo: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+  adminIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FF9538',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  infoLabel: { fontSize: 14, color: Colors.textMuted },
-  infoValor: { fontSize: 14, fontWeight: "700", color: Colors.primary },
+  adminTextWrap: {
+    flex: 1,
+  },
+  adminTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#00224D',
+    marginBottom: 3,
+  },
+  adminSubtitle: {
+    fontSize: 12.5,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  adminFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#FFEAD5',
+    paddingTop: 10,
+  },
+  adminLink: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#EA580C',
+  },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5EBF2',
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#00224D',
+  },
+  infoHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  infoIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FFEAD5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 7,
+  },
+  infoLabel: {
+    fontSize: 13.5,
+    color: '#64748B',
+    flex: 1,
+  },
+  infoValue: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#00224D',
+    textAlign: 'right',
+    flex: 1,
+  },
 });

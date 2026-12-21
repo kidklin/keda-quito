@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { Stack, router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Modal,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -13,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Colors } from "../../../../constants/Colors";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../../../core/auth/AuthContext";
 
 interface Estacion {
@@ -33,6 +34,16 @@ interface Unidad {
   activa: boolean;
 }
 
+// Paleta unificada de la app
+const NAVY = "#00224D";
+const NAVY_SOFT = "#12386B";
+const ORANGE = "#FF9538";
+const ORANGE_SOFT = "#FFEAD5";
+const BG = "#F3F6FA";
+const BORDER = "#E5EBF2";
+const TEXT_MUTED = "#64748B";
+const SUCCESS = "#16A34A";
+
 // Convierte comas a puntos y elimina espacios antes de parsear
 function parseCoordenada(valor: string): number {
   const limpio = valor.trim().replace(",", ".");
@@ -46,6 +57,10 @@ export function AdminPanelScreen() {
   const [unidades, setUnidades] = useState<Unidad[]>([]);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+
+  // Buscadores
+  const [busquedaParada, setBusquedaParada] = useState("");
+  const [busquedaUnidad, setBusquedaUnidad] = useState("");
 
   // Campos para NUEVA parada (formulario fijo arriba)
   const [nombre, setNombre] = useState("");
@@ -111,6 +126,25 @@ export function AdminPanelScreen() {
     }
     cargarDatos();
   }, [isAdmin]);
+
+  // Filtros en tiempo real
+  const estacionesFiltradas = useMemo(() => {
+    const q = busquedaParada.trim().toLowerCase();
+    if (!q) return estaciones;
+    return estaciones.filter(
+      (est) =>
+        est.nombre.toLowerCase().includes(q) ||
+        String(est.orden).includes(q)
+    );
+  }, [estaciones, busquedaParada]);
+
+  const unidadesFiltradas = useMemo(() => {
+    const q = busquedaUnidad.trim().toLowerCase();
+    if (!q) return unidades;
+    return unidades.filter((u) =>
+      u.numero_unidad.toLowerCase().includes(q)
+    );
+  }, [unidades, busquedaUnidad]);
 
   // --- PARADAS ---
   const abrirModalEdicion = (est: Estacion) => {
@@ -400,227 +434,300 @@ export function AdminPanelScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text style={styles.titulo}>Panel Administrador</Text>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar barStyle="light-content" />
 
-      {/* Selector de pestañas */}
-      <View style={styles.tabs}>
+      {/* ENCABEZADO AZUL MARINO */}
+      <View style={styles.header}>
         <TouchableOpacity
-          style={[styles.tab, tab === "paradas" && styles.tabActivo]}
-          onPress={() => setTab("paradas")}
-          activeOpacity={0.85}
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          activeOpacity={0.8}
         >
-          <Ionicons
-            name="location"
-            size={16}
-            color={tab === "paradas" ? "#FFF" : Colors.primary}
-            style={{ marginRight: 6 }}
-          />
-          <Text style={[styles.tabTexto, tab === "paradas" && styles.tabTextoActivo]}>
-            Paradas ({estaciones.length})
-          </Text>
+          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, tab === "unidades" && styles.tabActivo]}
-          onPress={() => setTab("unidades")}
-          activeOpacity={0.85}
-        >
-          <Ionicons
-            name="bus"
-            size={16}
-            color={tab === "unidades" ? "#FFF" : Colors.primary}
-            style={{ marginRight: 6 }}
-          />
-          <Text style={[styles.tabTexto, tab === "unidades" && styles.tabTextoActivo]}>
-            Unidades ({unidades.length})
-          </Text>
-        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Panel Administrador</Text>
       </View>
 
-      {tab === "paradas" ? (
-        <>
-          {/* Formulario fijo solo para NUEVA parada */}
-          <View style={styles.card}>
-            <Text style={styles.subtitulo}>+ Nueva Parada</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Nombre (ej. Estación El Recreo)"
-              placeholderTextColor={Colors.textMuted}
-              value={nombre}
-              onChangeText={setNombre}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Selector de pestañas */}
+        <View style={styles.tabs}>
+          <TouchableOpacity
+            style={[styles.tab, tab === "paradas" && styles.tabActivo]}
+            onPress={() => setTab("paradas")}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="location"
+              size={16}
+              color={tab === "paradas" ? "#FFF" : NAVY}
+              style={{ marginRight: 6 }}
             />
-            <TextInput
-              style={styles.input}
-              placeholder="Orden en la ruta (ej. 6)"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="numeric"
-              value={orden}
-              onChangeText={setOrden}
+            <Text style={[styles.tabTexto, tab === "paradas" && styles.tabTextoActivo]}>
+              Paradas ({estaciones.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tab, tab === "unidades" && styles.tabActivo]}
+            onPress={() => setTab("unidades")}
+            activeOpacity={0.85}
+          >
+            <Ionicons
+              name="bus"
+              size={16}
+              color={tab === "unidades" ? "#FFF" : NAVY}
+              style={{ marginRight: 6 }}
             />
-            <TextInput
-              style={styles.input}
-              placeholder="Latitud (ej. -0.2974)"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="numbers-and-punctuation"
-              value={latParada}
-              onChangeText={setLatParada}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Longitud (ej. -78.5542)"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="numbers-and-punctuation"
-              value={lngParada}
-              onChangeText={setLngParada}
-            />
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Parada disponible</Text>
-              <Switch
-                value={disponible}
-                onValueChange={setDisponible}
-                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
-                thumbColor={disponible ? Colors.accent : "#9CA3AF"}
-              />
-            </View>
-            <TouchableOpacity
-              style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
-              onPress={crearParada}
-              disabled={guardando}
-              activeOpacity={0.85}
-            >
-              {guardando ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.btnGuardarTexto}>GUARDAR PARADA</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            <Text style={[styles.tabTexto, tab === "unidades" && styles.tabTextoActivo]}>
+              Unidades ({unidades.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-          <Text style={styles.listaTitulo}>Paradas registradas</Text>
-          {cargando ? (
-            <ActivityIndicator color={Colors.accent} />
-          ) : (
-            estaciones.map((est) => (
-              <View key={est.id} style={styles.itemRow}>
-                <View style={styles.badgeOrden}>
-                  <Text style={styles.badgeOrdenText}>{est.orden}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemNombre}>{est.nombre}</Text>
-                  <Text style={styles.itemMeta}>
-                    <Text
-                      style={{
-                        color: est.disponible ? Colors.success : "#DC2626",
-                        fontWeight: "700",
-                      }}
-                    >
-                      {est.disponible ? "● Disponible" : "● No disponible"}
-                    </Text>{" "}
-                    ({est.latitud}, {est.longitud})
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.btnEditar}
-                  onPress={() => abrirModalEdicion(est)}
-                >
-                  <Ionicons name="create-outline" size={16} color={Colors.primary} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.btnEliminar}
-                  onPress={() => eliminarParada(est.id, est.nombre)}
-                >
-                  <Ionicons name="trash-outline" size={16} color="#B91C1C" />
-                </TouchableOpacity>
-              </View>
-            ))
-          )}
-        </>
-      ) : (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.subtitulo}>+ Nueva Unidad Ecovía</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Número de unidad (ej. ECO-104)"
-              placeholderTextColor={Colors.textMuted}
-              value={numeroUnidad}
-              onChangeText={setNumeroUnidad}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Latitud inicial (ej. -0.229850)"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="numbers-and-punctuation"
-              value={latUnidad}
-              onChangeText={setLatUnidad}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Longitud inicial (ej. -78.512340)"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="numbers-and-punctuation"
-              value={lngUnidad}
-              onChangeText={setLngUnidad}
-            />
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Unidad activa en ruta</Text>
-              <Switch
-                value={activa}
-                onValueChange={setActiva}
-                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
-                thumbColor={activa ? Colors.accent : "#9CA3AF"}
+        {tab === "paradas" ? (
+          <>
+            {/* Formulario fijo solo para NUEVA parada */}
+            <View style={styles.card}>
+              <Text style={styles.subtitulo}>+ Nueva Parada</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Nombre (ej. Estación El Recreo)"
+                placeholderTextColor={TEXT_MUTED}
+                value={nombre}
+                onChangeText={setNombre}
               />
-            </View>
-            <TouchableOpacity
-              style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
-              onPress={agregarUnidad}
-              disabled={guardando}
-              activeOpacity={0.85}
-            >
-              {guardando ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.btnGuardarTexto}>GUARDAR UNIDAD</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.listaTitulo}>Unidades registradas</Text>
-          {unidades.map((u) => (
-            <View key={u.id} style={styles.itemRow}>
-              <View style={styles.badgeBus}>
-                <Ionicons name="bus" size={18} color={Colors.accent} />
+              <TextInput
+                style={styles.input}
+                placeholder="Orden en la ruta (ej. 6)"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="numeric"
+                value={orden}
+                onChangeText={setOrden}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Latitud (ej. -0.2974)"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="numbers-and-punctuation"
+                value={latParada}
+                onChangeText={setLatParada}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Longitud (ej. -78.5542)"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="numbers-and-punctuation"
+                value={lngParada}
+                onChangeText={setLngParada}
+              />
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Parada disponible</Text>
+                <Switch
+                  value={disponible}
+                  onValueChange={setDisponible}
+                  trackColor={{ false: "#CBD5E1", true: ORANGE_SOFT }}
+                  thumbColor={disponible ? ORANGE : "#94A3B8"}
+                />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemNombre}>Unidad {u.numero_unidad}</Text>
-                <Text style={styles.itemMeta}>
-                  <Text
-                    style={{
-                      color: u.activa ? Colors.success : Colors.textMuted,
-                      fontWeight: "700",
-                    }}
+              <TouchableOpacity
+                style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
+                onPress={crearParada}
+                disabled={guardando}
+                activeOpacity={0.85}
+              >
+                {guardando ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnGuardarTexto}>GUARDAR PARADA</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.listaTitulo}>Paradas registradas</Text>
+
+            {/* Buscador de paradas */}
+            <View style={styles.searchContainer}>
+              <Ionicons
+                name="search-outline"
+                size={18}
+                color={TEXT_MUTED}
+                style={{ marginRight: 8 }}
+              />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Buscar parada o número..."
+                placeholderTextColor="#94A3B8"
+                value={busquedaParada}
+                onChangeText={setBusquedaParada}
+                autoCorrect={false}
+              />
+              {busquedaParada.length > 0 && (
+                <TouchableOpacity onPress={() => setBusquedaParada("")}>
+                  <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {cargando ? (
+              <ActivityIndicator color={ORANGE} />
+            ) : estacionesFiltradas.length === 0 ? (
+              <Text style={styles.emptyText}>No se encontraron paradas.</Text>
+            ) : (
+              estacionesFiltradas.map((est) => (
+                <View key={est.id} style={styles.itemRow}>
+                  <View style={styles.badgeOrden}>
+                    <Text style={styles.badgeOrdenText}>{est.orden}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemNombre}>{est.nombre}</Text>
+                    <Text style={styles.itemMeta}>
+                      <Text
+                        style={{
+                          color: est.disponible ? SUCCESS : "#DC2626",
+                          fontWeight: "700",
+                        }}
+                      >
+                        {est.disponible ? "● Disponible" : "● No disponible"}
+                      </Text>{" "}
+                      ({est.latitud}, {est.longitud})
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.btnEditar}
+                    onPress={() => abrirModalEdicion(est)}
                   >
-                    {u.activa ? "● En ruta" : "● Inactiva"}
-                  </Text>{" "}
-                  ({u.latitud}, {u.longitud})
-                </Text>
+                    <Ionicons name="create-outline" size={16} color={NAVY} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.btnEliminar}
+                    onPress={() => eliminarParada(est.id, est.nombre)}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+          </>
+        ) : (
+          <>
+            <View style={styles.card}>
+              <Text style={styles.subtitulo}>+ Nueva Unidad Ecovía</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Número de unidad (ej. ECO-104)"
+                placeholderTextColor={TEXT_MUTED}
+                value={numeroUnidad}
+                onChangeText={setNumeroUnidad}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Latitud inicial (ej. -0.229850)"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="numbers-and-punctuation"
+                value={latUnidad}
+                onChangeText={setLatUnidad}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Longitud inicial (ej. -78.512340)"
+                placeholderTextColor={TEXT_MUTED}
+                keyboardType="numbers-and-punctuation"
+                value={lngUnidad}
+                onChangeText={setLngUnidad}
+              />
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Unidad activa en ruta</Text>
+                <Switch
+                  value={activa}
+                  onValueChange={setActiva}
+                  trackColor={{ false: "#CBD5E1", true: ORANGE_SOFT }}
+                  thumbColor={activa ? ORANGE : "#94A3B8"}
+                />
               </View>
               <TouchableOpacity
-                style={styles.btnEditar}
-                onPress={() => abrirModalEdicionUnidad(u)}
+                style={[styles.btnGuardar, guardando && { opacity: 0.65 }]}
+                onPress={agregarUnidad}
+                disabled={guardando}
+                activeOpacity={0.85}
               >
-                <Ionicons name="create-outline" size={16} color={Colors.primary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.btnEliminar}
-                onPress={() => eliminarUnidad(u.id, u.numero_unidad)}
-              >
-                <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                {guardando ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnGuardarTexto}>GUARDAR UNIDAD</Text>
+                )}
               </TouchableOpacity>
             </View>
-          ))}
-        </>
-      )}
+
+            <Text style={styles.listaTitulo}>Unidades registradas</Text>
+
+            {/* Buscador de unidades */}
+            <View style={styles.searchContainer}>
+              <Ionicons
+                name="search-outline"
+                size={18}
+                color={TEXT_MUTED}
+                style={{ marginRight: 8 }}
+              />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Buscar unidad (ej. ECO-14)..."
+                placeholderTextColor="#94A3B8"
+                value={busquedaUnidad}
+                onChangeText={setBusquedaUnidad}
+                autoCorrect={false}
+              />
+              {busquedaUnidad.length > 0 && (
+                <TouchableOpacity onPress={() => setBusquedaUnidad("")}>
+                  <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {unidadesFiltradas.length === 0 ? (
+              <Text style={styles.emptyText}>No se encontraron unidades.</Text>
+            ) : (
+              unidadesFiltradas.map((u) => (
+                <View key={u.id} style={styles.itemRow}>
+                  <View style={styles.badgeBus}>
+                    <Ionicons name="bus" size={18} color={ORANGE} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemNombre}>Unidad {u.numero_unidad}</Text>
+                    <Text style={styles.itemMeta}>
+                      <Text
+                        style={{
+                          color: u.activa ? SUCCESS : TEXT_MUTED,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {u.activa ? "● En ruta" : "● Inactiva"}
+                      </Text>{" "}
+                      ({u.latitud}, {u.longitud})
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.btnEditar}
+                    onPress={() => abrirModalEdicionUnidad(u)}
+                  >
+                    <Ionicons name="create-outline" size={16} color={NAVY} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.btnEliminar}
+                    onPress={() => eliminarUnidad(u.id, u.numero_unidad)}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
 
       {/* Ventana emergente (Modal) para EDITAR parada */}
       <Modal
@@ -634,7 +741,7 @@ export function AdminPanelScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.subtitulo}>Editar Parada</Text>
               <TouchableOpacity onPress={cerrarModalEdicion}>
-                <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+                <Ionicons name="close-circle" size={26} color={TEXT_MUTED} />
               </TouchableOpacity>
             </View>
 
@@ -642,7 +749,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Nombre de la parada"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               value={editNombre}
               onChangeText={setEditNombre}
             />
@@ -651,7 +758,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Orden"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               keyboardType="numeric"
               value={editOrden}
               onChangeText={setEditOrden}
@@ -661,7 +768,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Latitud"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               keyboardType="numbers-and-punctuation"
               value={editLat}
               onChangeText={setEditLat}
@@ -671,7 +778,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Longitud"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               keyboardType="numbers-and-punctuation"
               value={editLng}
               onChangeText={setEditLng}
@@ -682,8 +789,8 @@ export function AdminPanelScreen() {
               <Switch
                 value={editDisponible}
                 onValueChange={setEditDisponible}
-                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
-                thumbColor={editDisponible ? Colors.accent : "#9CA3AF"}
+                trackColor={{ false: "#CBD5E1", true: ORANGE_SOFT }}
+                thumbColor={editDisponible ? ORANGE : "#94A3B8"}
               />
             </View>
 
@@ -724,7 +831,7 @@ export function AdminPanelScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.subtitulo}>Editar Unidad</Text>
               <TouchableOpacity onPress={cerrarModalEdicionUnidad}>
-                <Ionicons name="close-circle" size={26} color={Colors.textMuted} />
+                <Ionicons name="close-circle" size={26} color={TEXT_MUTED} />
               </TouchableOpacity>
             </View>
 
@@ -732,7 +839,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Ej. ECO-104"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               value={editNumeroUnidad}
               onChangeText={setEditNumeroUnidad}
             />
@@ -741,7 +848,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Latitud"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               keyboardType="numbers-and-punctuation"
               value={editLatUnidad}
               onChangeText={setEditLatUnidad}
@@ -751,7 +858,7 @@ export function AdminPanelScreen() {
             <TextInput
               style={styles.input}
               placeholder="Longitud"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={TEXT_MUTED}
               keyboardType="numbers-and-punctuation"
               value={editLngUnidad}
               onChangeText={setEditLngUnidad}
@@ -762,8 +869,8 @@ export function AdminPanelScreen() {
               <Switch
                 value={editActiva}
                 onValueChange={setEditActiva}
-                trackColor={{ false: "#D1D5DB", true: Colors.accentSoft }}
-                thumbColor={editActiva ? Colors.accent : "#9CA3AF"}
+                trackColor={{ false: "#CBD5E1", true: ORANGE_SOFT }}
+                thumbColor={editActiva ? ORANGE : "#94A3B8"}
               />
             </View>
 
@@ -791,50 +898,76 @@ export function AdminPanelScreen() {
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.background, padding: 20 },
-  titulo: { fontSize: 24, fontWeight: "800", color: Colors.primary, marginBottom: 16 },
-  tabs: { flexDirection: "row", gap: 10, marginBottom: 18 },
+  safeArea: {
+    flex: 1,
+    backgroundColor: NAVY,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: NAVY,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
+    gap: 12,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: NAVY_SOFT,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: 19,
+    fontWeight: "800",
+  },
+  container: { flex: 1, backgroundColor: BG },
+  tabs: { flexDirection: "row", gap: 10, marginBottom: 16 },
   tab: {
     flex: 1,
     flexDirection: "row",
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: Colors.card,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: BORDER,
     alignItems: "center",
     justifyContent: "center",
   },
-  tabActivo: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  tabTexto: { fontWeight: "700", color: Colors.primary, fontSize: 14 },
+  tabActivo: { backgroundColor: NAVY, borderColor: NAVY },
+  tabTexto: { fontWeight: "700", color: NAVY, fontSize: 14 },
   tabTextoActivo: { color: "#FFFFFF" },
   card: {
-    backgroundColor: Colors.card,
+    backgroundColor: "#FFFFFF",
     borderRadius: 18,
     padding: 18,
-    marginBottom: 22,
+    marginBottom: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: Colors.primary,
+    borderColor: BORDER,
+    shadowColor: NAVY,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     elevation: 2,
   },
-  subtitulo: { fontSize: 17, fontWeight: "800", color: Colors.primary, marginBottom: 12 },
+  subtitulo: { fontSize: 17, fontWeight: "800", color: NAVY, marginBottom: 12 },
   input: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: BORDER,
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
-    backgroundColor: Colors.background,
-    color: Colors.textDark,
+    backgroundColor: "#F8FAFC",
+    color: NAVY,
   },
   switchRow: {
     flexDirection: "row",
@@ -842,47 +975,78 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginVertical: 10,
   },
-  switchLabel: { fontSize: 14, color: Colors.primary, fontWeight: "600" },
+  switchLabel: { fontSize: 14, color: NAVY, fontWeight: "600" },
   btnGuardar: {
-    backgroundColor: Colors.accent,
+    backgroundColor: ORANGE,
     paddingVertical: 14,
     borderRadius: 24,
     alignItems: "center",
     marginTop: 8,
   },
-  btnGuardarTexto: { color: "#FFFFFF", fontWeight: "800", fontSize: 14, letterSpacing: 0.6 },
-  listaTitulo: { fontSize: 16, fontWeight: "800", color: Colors.primary, marginBottom: 12 },
+  btnGuardarTexto: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
+    letterSpacing: 0.6,
+  },
+  listaTitulo: { fontSize: 16, fontWeight: "800", color: NAVY, marginBottom: 10 },
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    height: 44,
+    borderWidth: 1,
+    borderColor: BORDER,
+    marginBottom: 14,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: NAVY,
+  },
+  emptyText: {
+    textAlign: "center",
+    color: TEXT_MUTED,
+    fontSize: 14,
+    paddingVertical: 20,
+  },
   itemRow: {
-    backgroundColor: Colors.card,
+    backgroundColor: "#FFFFFF",
     padding: 14,
     borderRadius: 14,
     marginBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: BORDER,
   },
   badgeOrden: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Colors.accentSoft,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: NAVY,
+    borderWidth: 2,
+    borderColor: ORANGE,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
   },
-  badgeOrdenText: { color: Colors.accent, fontWeight: "800", fontSize: 14 },
+  badgeOrdenText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
   badgeBus: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: Colors.primary,
+    backgroundColor: NAVY,
+    borderWidth: 1.5,
+    borderColor: ORANGE,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
   },
-  itemNombre: { fontSize: 15, fontWeight: "700", color: Colors.primary },
-  itemMeta: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  itemNombre: { fontSize: 15, fontWeight: "700", color: NAVY },
+  itemMeta: { fontSize: 12, color: TEXT_MUTED, marginTop: 2 },
   btnEditar: {
     backgroundColor: "#E0E7FF",
     padding: 10,
@@ -905,11 +1069,11 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: "100%",
-    backgroundColor: Colors.card,
+    backgroundColor: "#FFFFFF",
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: BORDER,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
@@ -925,7 +1089,7 @@ const styles = StyleSheet.create({
   modalLabel: {
     fontSize: 12,
     fontWeight: "700",
-    color: Colors.textMuted,
+    color: TEXT_MUTED,
     marginBottom: 4,
   },
   modalBotones: {
@@ -935,19 +1099,19 @@ const styles = StyleSheet.create({
   },
   btnCancelarModal: {
     flex: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: "#E2E8F0",
     paddingVertical: 13,
     borderRadius: 24,
     alignItems: "center",
   },
   btnCancelarModalTexto: {
-    color: Colors.primary,
+    color: NAVY,
     fontWeight: "800",
     fontSize: 13,
   },
   btnActualizarModal: {
     flex: 1,
-    backgroundColor: Colors.accent,
+    backgroundColor: ORANGE,
     paddingVertical: 13,
     borderRadius: 24,
     alignItems: "center",

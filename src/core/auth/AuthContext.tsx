@@ -9,7 +9,7 @@ interface AuthContextType {
   isAdmin: boolean;
   cargandoAuth: boolean;
   login: (username: string, password: string) => Promise<string | null>;
-  registrar: (username: string, password: string) => Promise<string | null>;
+  registrar: (username: string, email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
 }
 
@@ -63,12 +63,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const registrar = async (user: string, password: string): Promise<string | null> => {
+  const registrar = async (
+    user: string,
+    email: string,
+    password: string
+  ): Promise<string | null> => {
     try {
       const response = await fetch(`${API_URL}/usuarios/registro/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user, password }),
+        body: JSON.stringify({ username: user, email, password }),
       });
 
       const data = await response.json();
