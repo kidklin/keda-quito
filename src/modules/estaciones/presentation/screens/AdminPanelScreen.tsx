@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../../../core/auth/AuthContext";
+import { getApiUrl } from "../../../../core/config/api";
 
 interface Estacion {
   id: number;
@@ -92,7 +93,6 @@ export function AdminPanelScreen() {
   const [editLngUnidad, setEditLngUnidad] = useState("");
   const [editActiva, setEditActiva] = useState(true);
 
-  const API_URL = process.env.EXPO_PUBLIC_API_URL;
   const headers = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
@@ -101,6 +101,7 @@ export function AdminPanelScreen() {
   const cargarDatos = async () => {
     setCargando(true);
     try {
+      const API_URL = await getApiUrl();
       const [resEst, resUni] = await Promise.all([
         fetch(`${API_URL}/estaciones/`, { headers }),
         fetch(`${API_URL}/unidades/`, { headers }),
@@ -189,6 +190,7 @@ export function AdminPanelScreen() {
 
     setGuardando(true);
     try {
+      const API_URL = await getApiUrl();
       const resp = await fetch(`${API_URL}/estaciones/`, {
         method: "POST",
         headers,
@@ -248,6 +250,7 @@ export function AdminPanelScreen() {
 
     setGuardando(true);
     try {
+      const API_URL = await getApiUrl();
       const resp = await fetch(`${API_URL}/estaciones/${editandoId}/`, {
         method: "PUT",
         headers,
@@ -284,6 +287,7 @@ export function AdminPanelScreen() {
         style: "destructive",
         onPress: async () => {
           try {
+            const API_URL = await getApiUrl();
             const resp = await fetch(`${API_URL}/estaciones/${id}/`, {
               method: "DELETE",
               headers,
@@ -335,6 +339,7 @@ export function AdminPanelScreen() {
 
     setGuardando(true);
     try {
+      const API_URL = await getApiUrl();
       const resp = await fetch(`${API_URL}/unidades/`, {
         method: "POST",
         headers,
@@ -381,6 +386,7 @@ export function AdminPanelScreen() {
 
     setGuardando(true);
     try {
+      const API_URL = await getApiUrl();
       const resp = await fetch(`${API_URL}/unidades/${editUnidadId}/`, {
         method: "PUT",
         headers,
@@ -416,6 +422,7 @@ export function AdminPanelScreen() {
         style: "destructive",
         onPress: async () => {
           try {
+            const API_URL = await getApiUrl();
             const resp = await fetch(`${API_URL}/unidades/${id}/`, {
               method: "DELETE",
               headers,

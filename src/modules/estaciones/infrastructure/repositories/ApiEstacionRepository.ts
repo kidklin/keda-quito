@@ -1,8 +1,7 @@
 import { authStorage } from '../../../../core/auth/authStorage';
+import { getApiUrl } from '../../../../core/config/api';
 import { Estacion } from '../../domain/entities/Estacion';
 import { EstacionRepository } from '../../domain/ports/EstacionRepository';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.100.22:8000/api';
 
 function normalizarEstacion(item: any): Estacion {
   return {
@@ -19,6 +18,7 @@ export class ApiEstacionRepository implements EstacionRepository {
     const { token } = await authStorage.obtenerSesion();
     if (!token) return null;
 
+    const API_URL = await getApiUrl();
     const response = await fetch(`${API_URL}/estaciones/${id}/`, {
       method: 'GET',
       headers: {
@@ -36,6 +36,7 @@ export class ApiEstacionRepository implements EstacionRepository {
     const { token } = await authStorage.obtenerSesion();
     if (!token) return [];
 
+    const API_URL = await getApiUrl();
     const response = await fetch(`${API_URL}/estaciones/`, {
       method: 'GET',
       headers: {
@@ -60,6 +61,7 @@ export class ApiEstacionRepository implements EstacionRepository {
     disponible: boolean;
   }) {
     const { token } = await authStorage.obtenerSesion();
+    const API_URL = await getApiUrl();
     const response = await fetch(`${API_URL}/estaciones/`, {
       method: 'POST',
       headers: {
@@ -78,6 +80,7 @@ export class ApiEstacionRepository implements EstacionRepository {
 
   async eliminar(id: string) {
     const { token } = await authStorage.obtenerSesion();
+    const API_URL = await getApiUrl();
     const response = await fetch(`${API_URL}/estaciones/${id}/`, {
       method: 'DELETE',
       headers: {

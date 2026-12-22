@@ -1,22 +1,82 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+    ActivityIndicator,
     ScrollView,
     StyleSheet,
     Switch,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../core/auth/AuthContext';
+import {
+  DEFAULT_API_URL,
+  getApiUrl,
+  probarConexion,
+  resetApiUrl,
+  setApiUrl,
+} from '../core/config/api';
 
 export default function ConfiguracionScreen() {
   const router = useRouter();
   const { username, isAdmin } = useAuth();
 
   const [vibracion, setVibracion] = useState(true);
+
+  // Configuración del servidor (se guarda en el dispositivo, sin reconstruir el APK)
+  const [servidorActual, setServidorActual] = useState(DEFAULT_API_URL);
+  const [servidorInput, setServidorInput] = useState('');
+  const [mensajeServidor, setMensajeServidor] = useState<string | null>(null);
+  const [mensajeOk, setMensajeOk] = useState(false);
+  const [ocupadoServidor, setOcupadoServidor] = useState(false);
+
+  useEffect(() => {
+    getApiUrl().then((url) => {
+      setServidorActual(url);
+      setServidorInput(url);
+    });
+  }, []);
+
+  const guardarServidor = async () => {
+    setOcupadoServidor(true);
+    setMensajeServidor(null);
+    try {
+      const url = await setApiUrl(servidorInput);
+      setServidorActual(url);
+      setServidorInput(url);
+      setMensajeOk(true);
+      setMensajeServidor('Servidor guardado. Ya puedes iniciar sesión.');
+    } catch (e) {
+      setMensajeOk(false);
+      setMensajeServidor(e instanceof Error ? e.message : 'URL inválida.');
+    } finally {
+      setOcupadoServidor(false);
+    }
+  };
+
+  const probarServidor = async () => {
+    setOcupadoServidor(true);
+    setMensajeServidor(null);
+    const resultado = await probarConexion(servidorInput);
+    setMensajeOk(resultado.ok);
+    setMensajeServidor(resultado.mensaje);
+    setOcupadoServidor(false);
+  };
+
+  const restablecerServidor = async () => {
+    setOcupadoServidor(true);
+    setMensajeServidor(null);
+    const url = await resetApiUrl();
+    setServidorActual(url);
+    setServidorInput(url);
+    setMensajeOk(true);
+    setMensajeServidor('Se restauró el servidor predeterminado.');
+    setOcupadoServidor(false);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -66,6 +126,77 @@ export default function ConfiguracionScreen() {
               thumbColor="#FFFFFF"
             />
           </View>
+        </View>
+
+        {/* SERVIDOR */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Servidor</Text>
+          <Text style={styles.helpText}>
+            URL del backend al que se conecta la app. Si cambia la dirección del
+            servidor, actualízala aquí sin necesidad de reinstalar la aplicación.
+          </Text>
+
+          <TextInput
+            style={styles.input}
+            value={servidorInput}
+            onChangeText={setServidorInput}
+            placeholder="https://tu-servidor.com/api"
+            placeholderTextColor="#94A3B8"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            editable={!ocupadoServidor}
+          />
+
+          {servidorActual !== servidorInput.trim() && servidorInput.trim() !== '' && (
+            <Text style={styles.helpText}>
+              Servidor actual: {servidorActual}
+            </Text>
+          )}
+
+          <View style={styles.serverButtons}>
+            <TouchableOpacity
+              style={[styles.primaryBtn, ocupadoServidor && styles.btnDisabled]}
+              onPress={guardarServidor}
+              disabled={ocupadoServidor}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.primaryBtnText}>Guardar</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.secondaryBtn, ocupadoServidor && styles.btnDisabled]}
+              onPress={probarServidor}
+              disabled={ocupadoServidor}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.secondaryBtnText}>Probar conexión</Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            style={styles.resetBtn}
+            onPress={restablecerServidor}
+            disabled={ocupadoServidor}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.resetBtnText}>Restablecer predeterminado</Text>
+          </TouchableOpacity>
+
+          {ocupadoServidor && (
+            <ActivityIndicator style={{ marginTop: 10 }} color="#00224D" />
+          )}
+
+          {mensajeServidor && (
+            <Text
+              style={[
+                styles.serverMessage,
+                { color: mensajeOk ? '#16A34A' : '#DC2626' },
+              ]}
+            >
+              {mensajeServidor}
+            </Text>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -132,5 +263,68 @@ const styles = StyleSheet.create({
   badgeAdmin: {
     backgroundColor: '#FFEAD5',
     color: '#C25900',
+  },
+  helpText: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 18,
+    marginBottom: 10,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#00224D',
+    backgroundColor: '#F8FAFC',
+    marginBottom: 10,
+  },
+  serverButtons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  primaryBtn: {
+    flex: 1,
+    backgroundColor: '#FF9538',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  secondaryBtn: {
+    flex: 1,
+    backgroundColor: '#E8EEF7',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  secondaryBtnText: {
+    color: '#00224D',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  btnDisabled: {
+    opacity: 0.6,
+  },
+  resetBtn: {
+    marginTop: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  resetBtnText: {
+    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  serverMessage: {
+    marginTop: 10,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

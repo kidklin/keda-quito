@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { getApiUrl } from '../config/api';
 import { authStorage } from './authStorage';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.100.50:8000/api';
 
 interface AuthContextType {
   token: string | null;
@@ -41,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (user: string, password: string): Promise<string | null> => {
     try {
+      const API_URL = await getApiUrl();
       const response = await fetch(`${API_URL}/usuarios/login/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -69,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string
   ): Promise<string | null> => {
     try {
+      const API_URL = await getApiUrl();
       const response = await fetch(`${API_URL}/usuarios/registro/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

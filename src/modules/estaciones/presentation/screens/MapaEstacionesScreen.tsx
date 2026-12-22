@@ -15,6 +15,7 @@ import {
 import MapView, { Callout, Marker, Polyline } from "react-native-maps";
 import { Colors } from "../../../../constants/Colors";
 import { authStorage } from "../../../../core/auth/authStorage";
+import { getApiUrl } from "../../../../core/config/api";
 import { perifericosService } from "../../../../core/hardware/perifericosService";
 import type { Estacion } from "../../domain/entities/Estacion";
 import { ApiEstacionRepository } from "../../infrastructure/repositories/ApiEstacionRepository";
@@ -202,8 +203,9 @@ export function MapaEstacionesScreen() {
         const ordenadas = [...listaEstaciones].sort((a, b) => a.orden - b.orden);
 
         const sesion = await authStorage.obtenerSesion();
+        const API_URL = await getApiUrl();
         const respUnidades = await fetch(
-          `${process.env.EXPO_PUBLIC_API_URL}/unidades/`,
+          `${API_URL}/unidades/`,
           {
             headers: sesion?.token
               ? { Authorization: `Bearer ${sesion.token}` }
