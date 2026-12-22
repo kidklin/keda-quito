@@ -132,8 +132,9 @@ export default function ConfiguracionScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Servidor</Text>
           <Text style={styles.helpText}>
-            URL del backend al que se conecta la app. Si cambia la dirección del
-            servidor, actualízala aquí sin necesidad de reinstalar la aplicación.
+            URL del backend al que se conecta la app. Se actualiza sola desde
+            backend-url.json en GitHub; también puedes cambiarla aquí sin
+            reinstalar la aplicación.
           </Text>
 
           <TextInput

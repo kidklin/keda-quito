@@ -1,22 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * URL pública del backend que se usa por defecto en la app instalada.
+ * URL del backend que usa la app.
  *
- * - En builds de EAS (APK) no se sube el archivo .env, así que se usa esta URL.
- * - Se puede sobreescribir en tiempo de compilación con EXPO_PUBLIC_API_URL
- *   (útil solo para desarrollo local con la IP de tu Wi-Fi).
- * - También se puede cambiar en tiempo de ejecución desde
- *   Configuración → Servidor, sin reconstruir el APK.
+ * No depende de EXPO_PUBLIC_API_URL ni de archivos .env: la URL se obtiene en
+ * este orden:
+ *   1. La que el usuario guardó manualmente en Configuración → Servidor.
+ *   2. La que se publica en backend-url.json del repo de GitHub (se puede
+ *      cambiar sin reconstruir el APK).
+ *   3. La URL por defecto (Render).
  */
-export const DEFAULT_API_URL = (
-  process.env.EXPO_PUBLIC_API_URL || 'https://keda-quito-backend.onrender.com/api'
-).replace(/\/+$/, '');
+export const DEFAULT_API_URL = 'https://keda-quito-backend.onrender.com/api';
+
+const REMOTE_CONFIG_URL =
+  'https://raw.githubusercontent.com/kidklin/keda-quito/main/backend-url.json';
 
 const STORAGE_KEY = 'keda_api_url';
+const REMOTE_CACHE_KEY = 'keda_api_url_remota';
 
 let urlEnMemoria: string | null = null;
-let cargada = false;
+let promesaCarga: Promise<string> | null = null;
 
 /** Acepta "mi-servidor.com", "https://mi-servidor.com" o ".../api" y lo normaliza. */
 export function normalizarApiUrl(url: string): string {
@@ -36,17 +39,64 @@ export function normalizarApiUrl(url: string): string {
   return limpia;
 }
 
-export async function getApiUrl(): Promise<string> {
-  if (!cargada) {
-    try {
-      const guardada = await AsyncStorage.getItem(STORAGE_KEY);
-      urlEnMemoria = guardada ? normalizarApiUrl(guardada) : DEFAULT_API_URL;
-    } catch {
-      urlEnMemoria = DEFAULT_API_URL;
+async function cargarApiUrl(): Promise<string> {
+  let url = DEFAULT_API_URL;
+
+  try {
+    const guardada = await AsyncStorage.getItem(STORAGE_KEY);
+    if (guardada) {
+      return normalizarApiUrl(guardada) || DEFAULT_API_URL;
     }
-    cargada = true;
+
+    const cache = await AsyncStorage.getItem(REMOTE_CACHE_KEY);
+    if (cache) {
+      url = normalizarApiUrl(cache) || DEFAULT_API_URL;
+    }
+  } catch {
+    // Si falla el almacenamiento usamos la URL por defecto.
   }
-  return urlEnMemoria || DEFAULT_API_URL;
+
+  // Intentar leer la URL pública actual desde GitHub (sin reconstruir el APK).
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), 4000);
+  try {
+    const respuesta = await fetch(`${REMOTE_CONFIG_URL}?t=${Date.now()}`, {
+      method: 'GET',
+      signal: controlador.signal,
+    });
+    if (respuesta.ok) {
+      const data = await respuesta.json();
+      if (data && typeof data.apiUrl === 'string' && data.apiUrl.trim()) {
+        const remota = normalizarApiUrl(data.apiUrl);
+        if (remota) {
+          url = remota;
+          await AsyncStorage.setItem(REMOTE_CACHE_KEY, remota);
+        }
+      }
+    }
+  } catch {
+    // Sin internet o GitHub no disponible: usamos la última URL conocida.
+  } finally {
+    clearTimeout(temporizador);
+  }
+
+  return url;
+}
+
+export async function getApiUrl(): Promise<string> {
+  if (urlEnMemoria) return urlEnMemoria;
+
+  if (!promesaCarga) {
+    promesaCarga = cargarApiUrl()
+      .then((url) => {
+        urlEnMemoria = url;
+        return url;
+      })
+      .finally(() => {
+        promesaCarga = null;
+      });
+  }
+  return promesaCarga;
 }
 
 export async function setApiUrl(url: string): Promise<string> {
@@ -56,14 +106,13 @@ export async function setApiUrl(url: string): Promise<string> {
   }
   await AsyncStorage.setItem(STORAGE_KEY, normalizada);
   urlEnMemoria = normalizada;
-  cargada = true;
   return normalizada;
 }
 
 export async function resetApiUrl(): Promise<string> {
   await AsyncStorage.removeItem(STORAGE_KEY);
+  await AsyncStorage.removeItem(REMOTE_CACHE_KEY);
   urlEnMemoria = null;
-  cargada = false;
   return getApiUrl();
 }
 
