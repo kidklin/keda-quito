@@ -12,13 +12,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView, { Callout, Marker, Polyline } from "react-native-maps";
 import { Colors } from "../../../../constants/Colors";
 import { authStorage } from "../../../../core/auth/authStorage";
 import { getApiUrl } from "../../../../core/config/api";
 import { perifericosService } from "../../../../core/hardware/perifericosService";
 import type { Estacion } from "../../domain/entities/Estacion";
 import { ApiEstacionRepository } from "../../infrastructure/repositories/ApiEstacionRepository";
+import { Callout, MapView, Marker, Polyline, type MapViewRef } from "../components/MapaComponentes";
 
 interface Unidad {
   id: number | string;
@@ -63,7 +63,7 @@ function calcularDistanciaMetros(
 const VELOCIDAD_METROS_POR_MINUTO = 366;
 
 export function MapaEstacionesScreen() {
-  const mapRef = useRef<MapView | null>(null);
+  const mapRef = useRef<MapViewRef | null>(null);
   const alertaMostradaRef = useRef(false);
   const yaCentroEnUsuarioRef = useRef(false);
 
